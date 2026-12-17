@@ -1,0 +1,224 @@
+import { useMemo, useState } from 'react'
+import { useLoan } from '../../context/LoanContext'
+import { interestSavedForExtraPayment } from '../../services/repaymentSimulator'
+import { formatINR } from '../../utils/money'
+import { Button } from '../common/Button'
+import { Card, CardTitle } from '../common/Card'
+import { Modal } from '../common/Modal'
+import { Num } from '../common/Num'
+import type { LedgerEntry } from '../../types/loan'
+import { RecordEmiModal } from './RecordEmiModal'
+import { ExtraPaymentModal } from './ExtraPaymentModal'
+import { InterestAdjustmentModal } from './InterestAdjustmentModal'
+
+const TYPE_LABELS: Record<string, string> = {
+  emi: 'Monthly EMI payment',
+  extra: 'One-time payment',
+  interestAdjustment: 'Bank interest',
+  balanceReconciliation: 'Balance update',
+}
+
+export function PaymentsPage() {
+  const {
+    replay,
+    removeTransaction,
+    loanConfig,
+    rateHistory,
+    emiConfigHistory,
+    transactions,
+  } = useLoan()
+  const [emiOpen, setEmiOpen] = useState(false)
+  const [extraOpen, setExtraOpen] = useState(false)
+  const [adjOpen, setAdjOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<LedgerEntry | null>(null)
+
+  const history = useMemo(() => {
+    return (replay?.ledger ?? [])
+      .filter(
+        (l) =>
+          l.type !== 'opening' &&
+          l.type !== 'accrual' &&
+          l.type !== 'balanceReconciliation',
+      )
+      .sort((a, b) => b.date.localeCompare(a.date))
+  }, [replay?.ledger])
+
+  const extraInterestSavedPaise = useMemo(() => {
+    const map = new Map<string, number>()
+    if (!loanConfig) return map
+    for (const tx of transactions) {
+      if (tx.type !== 'extra' || !tx.id) continue
+      const saved = interestSavedForExtraPayment(
+        loanConfig,
+        rateHistory,
+        emiConfigHistory,
+        transactions,
+        tx.id,
+      )
+      if (saved != null && saved > 0) map.set(tx.id, saved)
+    }
+    return map
+  }, [loanConfig, rateHistory, emiConfigHistory, transactions])
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3">
+        <ActionCard
+          title="Monthly EMI payment"
+          description="Regular monthly amount you pay the bank."
+          onClick={() => setEmiOpen(true)}
+        />
+        <ActionCard
+          title="One-time payment"
+          description="Extra prepayment to the bank (not part of monthly EMI)."
+          onClick={() => setExtraOpen(true)}
+          variant="secondary"
+        />
+        <ActionCard
+          title="Bank interest on EMI"
+          description="Interest the bank adds to your loan (principal goes up). Record before EMI."
+          onClick={() => setAdjOpen(true)}
+          variant="secondary"
+        />
+      </div>
+
+      <Card>
+        <CardTitle className="mb-1">Payment history</CardTitle>
+        <p className="mb-3 text-xs text-slate-500">
+          One-time payments: principal reduced is separate. Interest saved is interest only (not
+          including the prepayment amount).
+        </p>
+        {history.length === 0 ? (
+          <p className="text-sm text-slate-500">No payments recorded yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {history.map((row) => (
+              <li
+                key={`${row.date}-${row.transactionId ?? row.type}`}
+                className="flex gap-3 py-3 text-sm"
+              >
+                <div className="min-w-[5.5rem]">
+                  <Num className="text-sm">{row.date}</Num>
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">
+                    {TYPE_LABELS[row.type] ?? row.description}
+                  </p>
+                  <p className="text-slate-500">
+                    {row.type === 'interestAdjustment' ? (
+                      <>
+                        +<Num>{formatINR(row.amountPaise)}</Num> interest on principal · Left
+                        balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                      </>
+                    ) : row.type === 'extra' ? (
+                      <>
+                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from
+                        principal
+                        {row.transactionId &&
+                        extraInterestSavedPaise.has(row.transactionId) ? (
+                          <>
+                            {' '}
+                            · Interest only saved till last EMI (est.){' '}
+                            <Num>
+                              {formatINR(extraInterestSavedPaise.get(row.transactionId)!)}
+                            </Num>
+                          </>
+                        ) : null}
+                        {' · '}
+                        Left balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                      </>
+                    ) : row.type === 'emi' ? (
+                      <>
+                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from principal
+                        · Left balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                      </>
+                    ) : (
+                      <>
+                        Paid <Num>{formatINR(row.amountPaise)}</Num> · Left balance{' '}
+                        <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                      </>
+                    )}
+                  </p>
+                </div>
+                {row.transactionId && (
+                  <Button
+                    variant="ghost"
+                    className="min-h-8 shrink-0 px-2 text-xs text-red-600"
+                    onClick={() => setDeleteTarget(row)}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Modal
+        open={deleteTarget != null}
+        title="Delete this record?"
+        onClose={() => setDeleteTarget(null)}
+      >
+        {deleteTarget && (
+          <>
+            <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
+              This removes the entry from your history and recalculates your outstanding principal.
+              You cannot undo this.
+            </p>
+            <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
+              <span className="font-medium">
+                {TYPE_LABELS[deleteTarget.type] ?? deleteTarget.description}
+              </span>
+              <br />
+              <Num className="text-slate-500">{deleteTarget.date}</Num>
+            </p>
+            <Button
+              variant="danger"
+              className="mb-2 w-full"
+              onClick={() => {
+                if (deleteTarget.transactionId) {
+                  void removeTransaction(deleteTarget.transactionId)
+                }
+                setDeleteTarget(null)
+              }}
+            >
+              Yes, delete
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+          </>
+        )}
+      </Modal>
+
+      <RecordEmiModal open={emiOpen} onClose={() => setEmiOpen(false)} />
+      <ExtraPaymentModal open={extraOpen} onClose={() => setExtraOpen(false)} />
+      <InterestAdjustmentModal open={adjOpen} onClose={() => setAdjOpen(false)} />
+    </div>
+  )
+}
+
+function ActionCard({
+  title,
+  description,
+  onClick,
+  variant = 'primary',
+}: {
+  title: string
+  description: string
+  onClick: () => void
+  variant?: 'primary' | 'secondary'
+}) {
+  return (
+    <Card className="flex flex-col gap-2">
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{description}</p>
+      </div>
+      <Button variant={variant} className="w-full" onClick={onClick}>
+        Add
+      </Button>
+    </Card>
+  )
+}

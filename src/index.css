@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary: #16a34a;
+  --color-primary-dark: #15803d;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply min-h-dvh bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+#root {
+  @apply min-h-dvh;
+}
+
+.field {
+  @apply min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100;
+}
+
+/* Native calendar popup stays light/white (readable) even in dark app theme */
+input[type='date'],
+input[type='datetime-local'] {
+  color-scheme: light;
+}
+
+.dark input[type='date'],
+.dark input[type='datetime-local'] {
+  color-scheme: light;
+  @apply text-white;
+}
+
+.dark select.field {
+  color-scheme: dark;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.dark input[type='date']::-webkit-calendar-picker-indicator,
+.dark input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.95;
+}
