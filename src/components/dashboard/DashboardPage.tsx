@@ -77,7 +77,7 @@ export function DashboardPage() {
         />
         <Stat
           label="Monthly interest (P×rate÷12)"
-          value={formatINR(summary.monthlyInterestPaise)}
+          value={formatINR(summary.monthlyInterestPaise, 2)}
         />
       </div>
 
