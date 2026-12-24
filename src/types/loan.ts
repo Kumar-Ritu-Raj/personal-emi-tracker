@@ -1,6 +1,16 @@
 export type DayCountConvention = 365 | 360
-export type InterestMethod = 'dailyReducing'
+export type InterestMethod = 'dailyReducing' | 'monthlyRest'
 export type CurrencyCode = 'INR'
+export type LoanCategory =
+  | 'Home Loan'
+  | 'Personal Loan'
+  | 'Car Loan'
+  | 'Education Loan'
+  | 'Business Loan'
+  | 'Gold Loan'
+  | 'Credit Card EMI'
+  | 'Other'
+export type LoanStatus = 'active' | 'closed' | 'archived'
 
 export type TransactionType =
   | 'emi'
@@ -8,6 +18,11 @@ export type TransactionType =
   | 'interestAdjustment'
   | 'balanceReconciliation'
   | 'emiConfigChange'
+  | 'interestCharged'
+  | 'interestCapitalized'
+  | 'rateChange'
+  | 'loanDisbursement'
+  | 'transactionReversal'
 
 export type EmiPaymentStatus = 'paid' | 'partial' | 'missed' | 'delayed'
 
@@ -26,24 +41,74 @@ export interface LoanConfig {
   dayCountConvention: DayCountConvention
   currency: CurrencyCode
   isSampleData: boolean
+  loanName?: string
+  bankName?: string
+  loanCategory?: LoanCategory
+  loanStatus?: LoanStatus
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface InterestChargedTransaction extends TransactionBase {
+  type: 'interestCharged'
+  amountPaise: number
+  interestPeriodStart?: string
+  interestPeriodEnd?: string
+  capitalized?: boolean
+  replaceAccrual?: boolean
+}
+
+export interface InterestCapitalizedTransaction extends TransactionBase {
+  type: 'interestCapitalized'
+  amountPaise: number
+  interestPeriodStart?: string
+  interestPeriodEnd?: string
+  replaceAccrual?: boolean
+}
+
+export interface RateChangeTransaction extends TransactionBase {
+  type: 'rateChange'
+  annualRatePercent: string
+}
+
+export interface LoanDisbursementTransaction extends TransactionBase {
+  type: 'loanDisbursement'
+  amountPaise: number
+}
+
+export interface TransactionReversal extends TransactionBase {
+  type: 'transactionReversal'
+  reversesTransactionId: string
 }
 
 export interface RateChange {
   id: string
   effectiveDate: string
   annualRatePercent: string
+  loanId?: string
 }
 
 export interface EmiConfigChange {
   id: string
   effectiveDate: string
   monthlyEmiPaise: number
+  loanId?: string
 }
 
 export interface TransactionBase {
   id: string
   date: string
   notes?: string
+  applicableAnnualRatePercent?: string
+  openingPrincipalPaise?: number
+  interestAccruedPaise?: number
+  interestPaidPaise?: number
+  principalReductionPaise?: number
+  closingPrincipalPaise?: number
+  bankReferenceNumber?: string
+  createdAt?: string
+  updatedAt?: string
+  loanId?: string
 }
 
 export interface EmiTransaction extends TransactionBase {
@@ -81,6 +146,11 @@ export type Transaction =
   | InterestAdjustmentTransaction
   | BalanceReconciliationTransaction
   | EmiConfigChangeTransaction
+  | InterestChargedTransaction
+  | InterestCapitalizedTransaction
+  | RateChangeTransaction
+  | LoanDisbursementTransaction
+  | TransactionReversal
 
 export interface LedgerEntry {
   date: string
@@ -91,6 +161,12 @@ export interface LedgerEntry {
   principalPaise: number
   closingPrincipalPaise: number
   transactionId?: string
+  applicableAnnualRatePercent?: string
+  openingPrincipalPaise?: number
+  interestAccruedPaise?: number
+  interestPaidPaise?: number
+  principalReductionPaise?: number
+  replacedAccrualPaise?: number
 }
 
 export interface PeriodBreakdown {
@@ -115,8 +191,12 @@ export interface LoanSummary {
   outstandingPrincipalPaise: number
   principalRepaidPaise: number
   principalRepaidPercent: number
+  principalRemainingPercent: number
+  principalReductionFromNextEmiPaise: number
   totalInterestPaidPaise: number
+  totalInterestChargedPaise: number
   totalExtraPaymentsPaise: number
+  totalDisbursedPaise: number
   currentAnnualRatePercent: string
   monthlyEmiPaise: number
   monthlyInterestPaise: number
@@ -148,6 +228,15 @@ export interface BackupPayload {
   version: number
   exportedAt: string
   loanConfig: LoanConfig
+  rateHistory: RateChange[]
+  emiConfigHistory: EmiConfigChange[]
+  transactions: Transaction[]
+}
+
+export interface MultiLoanBackupPayload {
+  version: number
+  exportedAt: string
+  loans: LoanConfig[]
   rateHistory: RateChange[]
   emiConfigHistory: EmiConfigChange[]
   transactions: Transaction[]

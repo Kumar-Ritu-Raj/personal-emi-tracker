@@ -43,71 +43,46 @@ export function SchedulePage() {
             expanded ? 'max-h-[70vh] overflow-auto' : 'max-h-96 overflow-auto'
           }
         >
-          <table className="w-full min-w-[720px] text-left text-xs sm:text-sm">
-            <thead className="sticky top-0 bg-white dark:bg-slate-900">
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="p-2">#</th>
-                <th className="p-2">Due</th>
-                <th className="p-2">Opening</th>
-                <th className="p-2">Interest</th>
-                <th className="p-2">EMI</th>
-                <th className="p-2">Principal</th>
-                <th className="p-2">Extra</th>
-                <th className="p-2">Closing</th>
-              </tr>
-            </thead>
-            <tbody>
-              {schedule.map((row) => (
-                <tr
-                  key={`${row.installmentNumber}-${row.dueDate}-${row.isProjected}`}
-                  className={
-                    row.isProjected
-                      ? 'border-b border-slate-100 text-slate-500 dark:border-slate-800'
-                      : 'border-b border-slate-100 dark:border-slate-800'
-                  }
-                >
-                  <td className="p-2">
-                    <Num>{row.installmentNumber}</Num>
-                  </td>
-                  <td className="p-2">
+          <div className="space-y-2">
+            {schedule.map((row) => (
+              <div
+                key={`${row.installmentNumber}-${row.dueDate}-${row.isProjected}`}
+                className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="font-medium">
+                    EMI <Num>{row.installmentNumber}</Num>
+                  </p>
+                  <p className="text-slate-500">
                     <Num>{row.dueDate}</Num>
-                    {row.isProjected && (
-                      <span className="ml-1 text-[10px] uppercase text-slate-400">
-                        proj
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <Num>{formatINR(row.openingPrincipalPaise)}</Num>
-                  </td>
-                  <td className="p-2">
-                    <Num>{formatINR(row.interestAccruedPaise)}</Num>
-                  </td>
-                  <td className="p-2">
-                    <Num>{formatINR(row.emiAmountPaise)}</Num>
-                  </td>
-                  <td className="p-2">
-                    <Num>{formatINR(row.principalPaidPaise)}</Num>
-                  </td>
-                  <td className="p-2">
-                    {row.extraPaymentPaise > 0 ? (
-                      <Num>{formatINR(row.extraPaymentPaise)}</Num>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="p-2">
-                    <Num>{formatINR(row.closingPrincipalPaise)}</Num>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    {row.isProjected && ' · projected'}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <Metric label="Opening" value={formatINR(row.openingPrincipalPaise)} />
+                  <Metric label="Interest" value={formatINR(row.interestAccruedPaise)} />
+                  <Metric label="EMI" value={formatINR(row.emiAmountPaise)} />
+                  <Metric label="Principal" value={formatINR(row.principalPaidPaise)} />
+                  <Metric label="Extra" value={formatINR(row.extraPaymentPaise)} />
+                  <Metric label="Closing" value={formatINR(row.closingPrincipalPaise)} />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
         <p className="mt-2 text-xs text-slate-500">
           Italic/grey rows are projected future installments.
         </p>
       </Card>
+    </div>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-slate-500">{label}</p>
+      <Num>{value}</Num>
     </div>
   )
 }

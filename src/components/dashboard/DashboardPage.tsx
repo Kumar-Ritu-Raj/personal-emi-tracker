@@ -1,16 +1,59 @@
-import { AlertTriangle } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useLoan } from '../../context/LoanContext'
 import { formatINR, formatPercent } from '../../utils/money'
 import { formatRemainingTenure } from '../../utils/remainingTenure'
 import { Card, CardTitle, CardValue } from '../common/Card'
 import { Num, NumText } from '../common/Num'
-import { InterestOutlookSection } from './InterestOutlookSection'
+import { Button } from '../common/Button'
 import { format } from 'date-fns'
+import type { LoanSummary } from '../../types/loan'
+
+type SortKey = 'outstanding' | 'emi' | 'rate' | 'closure'
 
 export function DashboardPage() {
-  const { summary, loading } = useLoan()
+  const {
+    combinedSummary,
+    allSummaries,
+    loading,
+    selectLoan,
+  } = useLoan()
+  const navigate = useNavigate()
+  const [sortBy, setSortBy] = useState<SortKey>('outstanding')
 
-  if (loading || !summary) {
+  const activeLoans = useMemo(
+    () =>
+      allSummaries.filter(
+        ({ loan }) =>
+          loan.loanStatus !== 'archived' && loan.loanStatus !== 'closed',
+      ),
+    [allSummaries],
+  )
+
+  const sortedLoans = useMemo(() => {
+    return [...activeLoans].sort((a, b) => {
+      if (sortBy === 'emi') {
+        return b.summary.monthlyEmiPaise - a.summary.monthlyEmiPaise
+      }
+      if (sortBy === 'rate') {
+        return (
+          Number(b.summary.currentAnnualRatePercent) -
+          Number(a.summary.currentAnnualRatePercent)
+        )
+      }
+      if (sortBy === 'closure') {
+        const aDate = a.summary.closureDate ?? '9999-12-31'
+        const bDate = b.summary.closureDate ?? '9999-12-31'
+        return aDate.localeCompare(bDate)
+      }
+      return (
+        b.summary.outstandingPrincipalPaise -
+        a.summary.outstandingPrincipalPaise
+      )
+    })
+  }, [activeLoans, sortBy])
+
+  if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-slate-500">
         Loading…
@@ -18,80 +61,189 @@ export function DashboardPage() {
     )
   }
 
-  const progress = Math.min(100, Math.max(0, summary.principalRepaidPercent))
-  const remaining = formatRemainingTenure(summary)
-
-  const heroCardClass =
-    'border-primary/20 bg-gradient-to-br from-white to-green-50/50 dark:from-slate-900 dark:to-green-950/20'
+  const today = new Date().toISOString().slice(0, 10)
+  const upcoming = activeLoans
+    .filter(({ loan }) => loan.nextEmiDate >= today)
+    .sort((a, b) => a.loan.nextEmiDate.localeCompare(b.loan.nextEmiDate))
+  const overdue = activeLoans
+    .filter(({ loan }) => loan.nextEmiDate < today)
+    .sort((a, b) => a.loan.nextEmiDate.localeCompare(b.loan.nextEmiDate))
 
   return (
     <div className="space-y-4 pb-2">
-      <Card className={heroCardClass}>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <CardTitle>Principal outstanding</CardTitle>
-            <CardValue className="text-2xl sm:text-3xl">
-              {formatINR(summary.outstandingPrincipalPaise)}
-            </CardValue>
-          </div>
-          <div className="border-slate-200/80 border-l pl-4 dark:border-slate-700/80">
-            <CardTitle>Remaining</CardTitle>
-            <CardValue className="text-2xl sm:text-3xl">
-              <NumText text={remaining.headline} />
-            </CardValue>
-            {remaining.detail && (
-              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                <NumText text={remaining.detail} />
-              </p>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <ProgressHeader label="Loan repayment progress" value={formatPercent(progress)} />
-        <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div
-            className="h-full rounded-full bg-primary transition-all"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Principal repaid only — interest is not counted in this bar.
+      <Card className="border-primary/20 bg-gradient-to-br from-white to-green-50/50 dark:from-slate-900 dark:to-green-950/20">
+        <CardTitle>Total outstanding across all loans</CardTitle>
+        <CardValue className="text-2xl sm:text-3xl">
+          {formatINR(combinedSummary.totalOutstandingPrincipalPaise)}
+        </CardValue>
+        <p className="mt-2 text-sm text-slate-500">
+          {combinedSummary.activeLoanCount} active loan
+          {combinedSummary.activeLoanCount === 1 ? '' : 's'}
         </p>
       </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Interest rate" value={formatPercent(summary.currentAnnualRatePercent)} />
-        <Stat label="Monthly EMI" value={formatINR(summary.monthlyEmiPaise)} />
         <Stat
-          label="Estimated closure"
-          value={
-            summary.insufficientEmi
-              ? '—'
-              : summary.closureDate
-                ? format(new Date(summary.closureDate + 'T12:00:00'), 'dd MMM yyyy')
-                : '—'
-          }
-          className="col-span-2 sm:col-span-1"
+          label="Original loan amount"
+          value={formatINR(combinedSummary.totalOriginalPrincipalPaise)}
         />
         <Stat
-          label="Monthly interest (P×rate÷12)"
-          value={formatINR(summary.monthlyInterestPaise, 2)}
+          label="Monthly EMI commitment"
+          value={formatINR(combinedSummary.totalMonthlyEmiPaise)}
+        />
+        <Stat
+          label="Principal repaid"
+          value={formatINR(combinedSummary.totalPrincipalRepaidPaise)}
+        />
+        <Stat
+          label="Interest paid"
+          value={formatINR(combinedSummary.totalInterestPaidPaise)}
+        />
+        <Stat
+          label="Estimated future interest"
+          value={formatINR(combinedSummary.totalFutureInterestPaise)}
+          className="col-span-2"
         />
       </div>
 
-      <InterestOutlookSection />
-
-      {summary.insufficientEmi && (
-        <Card className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
-          <div className="flex gap-2 text-sm text-amber-900 dark:text-amber-100">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            EMI is too low to reduce principal. Increase EMI in Settings.
-          </div>
+      {(upcoming.length > 0 || overdue.length > 0) && (
+        <Card>
+          <CardTitle className="mb-3">EMI calendar</CardTitle>
+          {overdue.map(({ loan, summary }) => (
+            <EmiRow
+              key={loan.id}
+              label={loan.loanName || loan.bankName || loan.id}
+              date={loan.nextEmiDate}
+              amount={summary.monthlyEmiPaise}
+              overdue
+            />
+          ))}
+          {upcoming.slice(0, 5).map(({ loan, summary }) => (
+            <EmiRow
+              key={loan.id}
+              label={loan.loanName || loan.bankName || loan.id}
+              date={loan.nextEmiDate}
+              amount={summary.monthlyEmiPaise}
+            />
+          ))}
         </Card>
       )}
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <CardTitle>Loans</CardTitle>
+          <select
+            className="field max-w-[12rem]"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+          >
+            <option value="outstanding">Highest outstanding</option>
+            <option value="emi">Highest EMI</option>
+            <option value="rate">Highest rate</option>
+            <option value="closure">Nearest closure</option>
+          </select>
+        </div>
+        {sortedLoans.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            Add a loan in Settings to start tracking it.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {sortedLoans.map(({ loan, summary }) => (
+              <LoanCard
+                key={loan.id}
+                name={loan.loanName || loan.bankName || loan.id}
+                bank={loan.bankName}
+                summary={summary}
+                onOpen={() => {
+                  selectLoan(loan.id)
+                  navigate(`/loans/${loan.id}`)
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
+  )
+}
+
+function EmiRow({
+  label,
+  date,
+  amount,
+  overdue = false,
+}: {
+  label: string
+  date: string
+  amount: number
+  overdue?: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-slate-100 py-2 text-sm first:border-t-0 dark:border-slate-800">
+      <div>
+        <p className="font-medium">{label}</p>
+        <p className={overdue ? 'text-red-600' : 'text-slate-500'}>
+          {overdue ? 'Overdue · ' : ''}
+          {format(new Date(date + 'T12:00:00'), 'dd MMM yyyy')}
+        </p>
+      </div>
+      <Num>{formatINR(amount)}</Num>
+    </div>
+  )
+}
+
+function LoanCard({
+  name,
+  bank,
+  summary,
+  onOpen,
+}: {
+  name: string
+  bank?: string
+  summary: LoanSummary
+  onOpen: () => void
+}) {
+  const remaining = formatRemainingTenure(summary)
+  return (
+    <Card>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold">{name}</p>
+          {bank && <p className="text-sm text-slate-500">{bank}</p>}
+        </div>
+        <p className="text-right text-lg font-semibold">
+          <Num>{formatINR(summary.outstandingPrincipalPaise)}</Num>
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <p className="text-slate-500">Monthly EMI</p>
+          <Num>{formatINR(summary.monthlyEmiPaise)}</Num>
+        </div>
+        <div>
+          <p className="text-slate-500">Interest rate</p>
+          <Num>{formatPercent(summary.currentAnnualRatePercent)}</Num>
+        </div>
+        <div>
+          <p className="text-slate-500">Principal repaid</p>
+          <Num>{formatPercent(summary.principalRepaidPercent)}</Num>
+        </div>
+        <div>
+          <p className="text-slate-500">Remaining</p>
+          <NumText text={remaining.headline} />
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-slate-500">
+        Closure:{' '}
+        {summary.closureDate
+          ? format(new Date(summary.closureDate + 'T12:00:00'), 'dd MMM yyyy')
+          : '—'}
+      </p>
+      <Button className="mt-3 w-full" onClick={onOpen}>
+        Open loan
+      </Button>
+    </Card>
   )
 }
 
@@ -111,14 +263,5 @@ function Stat({
         <Num>{value}</Num>
       </p>
     </Card>
-  )
-}
-
-function ProgressHeader({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-sm">
-      <span>{label}</span>
-      <Num>{value}</Num>
-    </div>
   )
 }

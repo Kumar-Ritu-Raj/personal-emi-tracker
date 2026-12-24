@@ -23,6 +23,21 @@ const SettingsPage = lazy(() =>
     default: m.SettingsPage,
   })),
 )
+const LoanListPage = lazy(() =>
+  import('./components/loans/LoanListPage').then((m) => ({
+    default: m.LoanListPage,
+  })),
+)
+const LoanDetailsPage = lazy(() =>
+  import('./components/loans/LoanDetailsPage').then((m) => ({
+    default: m.LoanDetailsPage,
+  })),
+)
+const EmiCalendarPage = lazy(() =>
+  import('./components/calendar/EmiCalendarPage').then((m) => ({
+    default: m.EmiCalendarPage,
+  })),
+)
 
 export default function App() {
   return (
@@ -43,6 +58,30 @@ export default function App() {
               element={
                 <Suspense fallback={<PageFallback />}>
                   <PaymentsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="loans"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <LoanListPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="loans/:loanId"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <LoanDetailsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="calendar"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <EmiCalendarPage />
                 </Suspense>
               }
             />

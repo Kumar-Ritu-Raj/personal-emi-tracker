@@ -1,4 +1,4 @@
-import { addMonths, parseISO } from 'date-fns'
+import { addMonths } from 'date-fns'
 import type {
   EmiConfigChange,
   LoanConfig,
@@ -6,8 +6,11 @@ import type {
   ProjectionResult,
   RateChange,
 } from '../types/loan'
-import { monthlyInterestMonthlyRestPaise, parseISODate, toISODate } from './interestCalculator'
-import { tenureMonthsForEmi } from './emiCalculator'
+import {
+  accrueInterestForMethodPaise,
+  parseISODate,
+  toISODate,
+} from './interestCalculator'
 import type { ReplayResult } from './loanReplay'
 
 export type { ProjectionResult }
@@ -69,6 +72,7 @@ export function projectLoanClosure(
   while (due < lastAccrual) due = addMonths(due, 1)
 
   let n = (replay.periods.filter((p) => !p.isProjected).length || 0) + 1
+  let cursor = lastAccrual
 
   for (let i = 0; i < MAX_MONTHS && principal > 0; i++) {
     const periodEnd = due
@@ -80,30 +84,38 @@ export function projectLoanClosure(
     const rate = rateAt(toISODate(periodEnd), rates)
     const emi = emiAt(toISODate(periodEnd), config, emiConfigHistory)
     const opening = principal
-    const interestCap = monthlyInterestMonthlyRestPaise(opening, rate)
+    const periodStart = cursor
+    const interestCap = accrueInterestForMethodPaise(
+      opening,
+      rate,
+      periodStart,
+      periodEnd,
+      config.dayCountConvention,
+      config.interestMethod,
+    )
 
     if (emi <= interestCap && opening > 0) {
       insufficientEmi = true
       break
     }
 
-    principal += interestCap
-    const principalPaid = Math.min(emi, principal)
-    principal = Math.max(0, principal - principalPaid)
+    const interestPaid = Math.min(emi, interestCap)
+    const principalPaid = Math.max(0, emi - interestPaid)
+    principal = Math.max(0, opening + interestCap - principalPaid)
 
     totalFutureInterest += interestCap
-    totalFutureRepayment += principalPaid
+    totalFutureRepayment += emi
     installments++
 
     schedule.push({
       installmentNumber: n++,
       dueDate: toISODate(periodEnd),
-      periodStart: toISODate(lastAccrual),
+      periodStart: toISODate(periodStart),
       periodEnd: toISODate(periodEnd),
       openingPrincipalPaise: opening,
       interestAccruedPaise: interestCap,
       emiAmountPaise: emi,
-      interestPaidPaise: interestCap,
+      interestPaidPaise: interestPaid,
       principalPaidPaise: principalPaid,
       extraPaymentPaise: 0,
       closingPrincipalPaise: principal,
@@ -112,6 +124,7 @@ export function projectLoanClosure(
     })
 
     due = addMonths(due, 1)
+    cursor = periodEnd
 
     if (principal <= 0) {
       closureDate = toISODate(periodEnd)
@@ -121,26 +134,6 @@ export function projectLoanClosure(
 
   if (principal > 0 && !insufficientEmi && installments >= MAX_MONTHS) {
     insufficientEmi = true
-  }
-
-  const rateNow = rateAt(startIso, rates)
-  const emiNow = emiAt(startIso, config, emiConfigHistory)
-  const formulaMonths = tenureMonthsForEmi(
-    replay.summary.outstandingPrincipalPaise,
-    rateNow,
-    emiNow,
-  )
-
-  if (
-    !insufficientEmi &&
-    formulaMonths != null &&
-    formulaMonths > 0 &&
-    Math.abs(formulaMonths - installments) > 2
-  ) {
-    installments = formulaMonths
-    closureDate = toISODate(
-      addMonths(parseISO(config.nextEmiDate), Math.max(0, formulaMonths - 1)),
-    )
   }
 
   return {

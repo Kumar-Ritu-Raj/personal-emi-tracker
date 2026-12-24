@@ -5,9 +5,11 @@ import type {
   RateChange,
   Transaction,
 } from '../types/loan'
-import { parseISO, addMonths, differenceInCalendarDays } from 'date-fns'
-import { tenureMonthsForEmi } from './emiCalculator'
-import { monthlyInterestMonthlyRestPaise, toISODate } from './interestCalculator'
+import { parseISO, differenceInCalendarDays } from 'date-fns'
+import {
+  approximateMonthlyInterestPaise,
+  monthlyInterestMonthlyRestPaise,
+} from './interestCalculator'
 import { replayLoan } from './loanReplay'
 import { projectLoanClosure } from './loanProjection'
 
@@ -34,33 +36,23 @@ export function buildLoanSummary(
   )
 
   const outstanding = replay.summary.outstandingPrincipalPaise
-  const principalRepaid = config.originalPrincipalPaise - outstanding
+  const totalDisbursed = replay.summary.totalDisbursedPaise
+  const principalRepaid = totalDisbursed - outstanding
   const principalRepaidPercent =
-    config.originalPrincipalPaise > 0
-      ? (principalRepaid / config.originalPrincipalPaise) * 100
+    totalDisbursed > 0
+      ? Math.max(0, Math.min(100, (principalRepaid / totalDisbursed) * 100))
       : 0
+  const principalRemainingPercent = Math.max(0, 100 - principalRepaidPercent)
 
   const bank = replay.summary.lastBankOutstandingPaise
   const diff =
     bank != null ? outstanding - bank : null
 
-  const formulaMonths = tenureMonthsForEmi(
-    outstanding,
-    replay.currentRatePercent,
-    replay.currentEmiPaise,
-  )
-  const insufficientTenure = formulaMonths == null
   const remainingMonths =
-    insufficientTenure || !formulaMonths || formulaMonths <= 0
-      ? null
-      : formulaMonths
-  const closureFromFormula =
-    remainingMonths != null
-      ? toISODate(
-          addMonths(parseISO(config.nextEmiDate), Math.max(0, remainingMonths - 1)),
-        )
+    projection.remainingInstallments > 0
+      ? projection.remainingInstallments
       : null
-  const finalClosure = closureFromFormula ?? projection.closureDate
+  const finalClosure = projection.closureDate
   const remainingDays =
     finalClosure != null
       ? Math.max(0, differenceInCalendarDays(parseISO(finalClosure), parseISO(asOf)))
@@ -68,7 +60,7 @@ export function buildLoanSummary(
 
   const baselineReplay = replayLoan({
     config,
-    rateHistory: [],
+    rateHistory,
     emiConfigHistory: [],
     transactions: transactions.filter((t) => t.type !== 'extra'),
     asOfDate: asOf,
@@ -89,6 +81,15 @@ export function buildLoanSummary(
     0,
     baselineProj.remainingInstallments - withExtraProj.remainingInstallments,
   )
+  const monthlyInterestPaise =
+    config.interestMethod === 'monthlyRest'
+      ? monthlyInterestMonthlyRestPaise(outstanding, replay.currentRatePercent)
+      : approximateMonthlyInterestPaise(
+          outstanding,
+          replay.currentRatePercent,
+          config.dayCountConvention,
+          30,
+        )
 
   return {
     asOfDate: asOf,
@@ -96,18 +97,22 @@ export function buildLoanSummary(
     outstandingPrincipalPaise: outstanding,
     principalRepaidPaise: principalRepaid,
     principalRepaidPercent,
+    principalRemainingPercent,
+    principalReductionFromNextEmiPaise: Math.max(
+      0,
+      replay.currentEmiPaise - monthlyInterestPaise,
+    ),
     totalInterestPaidPaise: replay.summary.totalInterestPaidPaise,
+    totalInterestChargedPaise: replay.summary.totalInterestChargedPaise,
     totalExtraPaymentsPaise: replay.summary.totalExtraPaymentsPaise,
+    totalDisbursedPaise: totalDisbursed,
     currentAnnualRatePercent: replay.currentRatePercent,
     monthlyEmiPaise: replay.currentEmiPaise,
-    monthlyInterestPaise: monthlyInterestMonthlyRestPaise(
-      outstanding,
-      replay.currentRatePercent,
-    ),
+    monthlyInterestPaise,
     unpaidInterestPaise: replay.summary.unpaidInterestPaise,
     bankOutstandingPaise: bank,
     calculatedVsBankDiffPaise: diff,
-    insufficientEmi: projection.insufficientEmi || insufficientTenure,
+    insufficientEmi: projection.insufficientEmi,
     closureDate: finalClosure,
     remainingMonths,
     remainingDays,
