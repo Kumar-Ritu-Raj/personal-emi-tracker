@@ -1,18 +1,10 @@
 import { NavLink } from 'react-router-dom'
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  LayoutDashboard,
-  List,
-  Settings,
-} from 'lucide-react'
+import { CreditCard, LayoutDashboard, Settings } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
 const items = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/loans', label: 'Loans', icon: List },
-  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { to: '/schedule', label: 'Reports', icon: ChartNoAxesCombined },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/payments', label: 'Payments', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
