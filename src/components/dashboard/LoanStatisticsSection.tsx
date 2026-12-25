@@ -1,0 +1,240 @@
+import { useMemo } from 'react'
+import { format } from 'date-fns'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { useLoan } from '../../context/LoanContext'
+import { formatINR, formatINRPlain } from '../../utils/money'
+import { Card, CardTitle, CardValue } from '../common/Card'
+import { Num } from '../common/Num'
+
+interface HistoryPoint {
+  date: string
+  principal: number
+  cumulativeInterest: number
+  emi: number
+  extra: number
+  bankInterest: number
+  balanceUpdate: number
+}
+
+export function LoanStatisticsSection() {
+  const { replay, summary } = useLoan()
+
+  const history = useMemo(() => {
+    if (!replay) return []
+
+    const points = new Map<string, HistoryPoint>()
+    let cumulativeInterest = 0
+
+    for (const entry of replay.ledger) {
+      const existing = points.get(entry.date)
+      const point = existing ?? {
+        date: entry.date,
+        principal: entry.closingPrincipalPaise,
+        cumulativeInterest: 0,
+        emi: 0,
+        extra: 0,
+        bankInterest: 0,
+        balanceUpdate: 0,
+      }
+
+      point.principal = entry.closingPrincipalPaise
+      if (entry.type === 'interestAdjustment') {
+        cumulativeInterest += entry.interestPaise
+        point.bankInterest += entry.amountPaise
+      } else if (entry.type === 'emi') {
+        point.emi += entry.amountPaise
+      } else if (entry.type === 'extra') {
+        point.extra += entry.amountPaise
+      } else if (entry.type === 'balanceReconciliation') {
+        point.balanceUpdate += Math.abs(entry.amountPaise)
+      }
+
+      point.cumulativeInterest = cumulativeInterest
+      points.set(entry.date, point)
+    }
+
+    return [...points.values()].sort((a, b) => a.date.localeCompare(b.date))
+  }, [replay])
+
+  if (!replay || !summary) return null
+
+  const emiPaid = replay.ledger
+    .filter((entry) => entry.type === 'emi')
+    .reduce((total, entry) => total + entry.amountPaise, 0)
+  const totalInterest =
+    summary.estimatedFutureInterestPaise != null
+      ? summary.totalInterestPaidPaise + summary.estimatedFutureInterestPaise
+      : null
+  const closureDate = summary.closureDate
+    ? format(new Date(`${summary.closureDate}T12:00:00`), 'dd MMM yyyy')
+    : '—'
+  const timeToClose =
+    summary.remainingDays != null
+      ? `${summary.remainingDays.toLocaleString('en-IN')} days`
+      : '—'
+
+  return (
+    <section className="space-y-3" aria-labelledby="loan-statistics-title">
+      <div>
+        <h2 id="loan-statistics-title" className="text-lg font-semibold">
+          Loan statistics
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Full transaction history and projections calculated from current principal and rate.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Statistic
+          label="Principal outstanding"
+          value={formatINR(summary.outstandingPrincipalPaise)}
+        />
+        <Statistic
+          label="Total EMI paid"
+          value={formatINR(emiPaid)}
+        />
+        <Statistic
+          label="One-time payments"
+          value={formatINR(summary.totalExtraPaymentsPaise)}
+        />
+        <Statistic
+          label="Total interest"
+          value={totalInterest != null ? formatINR(totalInterest) : '—'}
+        />
+        <Statistic
+          label="EMIs to close"
+          value={
+            summary.remainingMonths != null
+              ? `${summary.remainingMonths.toLocaleString('en-IN')} EMIs`
+              : '—'
+          }
+        />
+        <Statistic label="Time to close" value={timeToClose} />
+      </div>
+
+      <Card>
+        <CardTitle>Principal and interest history</CardTitle>
+        <p className="mt-1 text-xs text-slate-500">
+          Principal balance and cumulative bank interest entered.
+        </p>
+        <div className="mt-3 h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={history}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10 }}
+                tickFormatter={formatDateTick}
+                interval="preserveStartEnd"
+              />
+              <YAxis
+                tick={{ fontSize: 10 }}
+                tickFormatter={(value) => formatINRPlain(Number(value))}
+                width={72}
+              />
+              <Tooltip
+                labelFormatter={(value) => formatDateLabel(String(value))}
+                formatter={(value, name) => [
+                  formatINRPlain(Number(value)),
+                  name === 'principal' ? 'Principal' : 'Cumulative interest',
+                ]}
+              />
+              <Legend />
+              <Line
+                type="monotone"
+                dataKey="principal"
+                name="Principal"
+                stroke="#16a34a"
+                strokeWidth={2}
+                dot={history.length < 40}
+              />
+              <Line
+                type="monotone"
+                dataKey="cumulativeInterest"
+                name="Cumulative interest"
+                stroke="#f59e0b"
+                strokeWidth={2}
+                dot={history.length < 40}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Payment history by type</CardTitle>
+        <p className="mt-1 text-xs text-slate-500">
+          EMI, one-time, bank interest, and balance update amounts on each date.
+        </p>
+        <div className="mt-3 h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={history}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10 }}
+                tickFormatter={formatDateTick}
+                interval="preserveStartEnd"
+              />
+              <YAxis
+                tick={{ fontSize: 10 }}
+                tickFormatter={(value) => formatINRPlain(Number(value))}
+                width={72}
+              />
+              <Tooltip
+                labelFormatter={(value) => formatDateLabel(String(value))}
+                formatter={(value, name) => [
+                  formatINRPlain(Number(value)),
+                  String(name),
+                ]}
+              />
+              <Legend />
+              <Bar dataKey="emi" name="EMI" fill="#16a34a" />
+              <Bar dataKey="extra" name="One-time" fill="#2563eb" />
+              <Bar dataKey="bankInterest" name="Bank interest" fill="#f59e0b" />
+              <Bar dataKey="balanceUpdate" name="Balance update" fill="#64748b" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Estimated closure</CardTitle>
+        <CardValue className="mt-1 text-2xl">{closureDate}</CardValue>
+        <p className="mt-1 text-xs text-slate-500">
+          Based on the current principal, rate, and monthly EMI.
+        </p>
+      </Card>
+    </section>
+  )
+}
+
+function Statistic({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardTitle>{label}</CardTitle>
+      <p className="mt-1 text-lg">
+        <Num>{value}</Num>
+      </p>
+    </Card>
+  )
+}
+
+function formatDateTick(value: string) {
+  return format(new Date(`${value}T12:00:00`), 'dd MMM')
+}
+
+function formatDateLabel(value: string) {
+  return format(new Date(`${value}T12:00:00`), 'dd MMM yyyy')
+}

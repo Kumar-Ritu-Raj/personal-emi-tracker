@@ -5,6 +5,7 @@ import { formatRemainingTenure } from '../../utils/remainingTenure'
 import { Card, CardTitle, CardValue } from '../common/Card'
 import { Num, NumText } from '../common/Num'
 import { InterestOutlookSection } from './InterestOutlookSection'
+import { LoanStatisticsSection } from './LoanStatisticsSection'
 import { format } from 'date-fns'
 
 export function DashboardPage() {
@@ -82,6 +83,8 @@ export function DashboardPage() {
       </div>
 
       <InterestOutlookSection />
+
+      <LoanStatisticsSection />
 
       {summary.insufficientEmi && (
         <Card className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
