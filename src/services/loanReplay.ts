@@ -130,16 +130,31 @@ export function replayLoan(input: ReplayInput): ReplayResult {
   const accrueTo = (targetIso: string) => {
     const target = parseISODate(targetIso)
     if (target <= lastAccrualDate) return
-    const rate = rateAt(toISODate(lastAccrualDate), rates)
-    const interest = accrueInterestPaise(
-      principal,
-      rate,
-      lastAccrualDate,
-      target,
-      dayCount,
-    )
-    if (interest > 0) {
-      unpaidInterest += interest
+
+    let cursor = lastAccrualDate
+    while (cursor < target) {
+      const cursorIso = toISODate(cursor)
+      const rate = rateAt(cursorIso, rates)
+      let segmentEnd = target
+
+      for (const change of rates) {
+        if (change.effectiveDate > cursorIso && change.effectiveDate < toISODate(segmentEnd)) {
+          segmentEnd = parseISODate(change.effectiveDate)
+          break
+        }
+      }
+
+      const interest = accrueInterestPaise(
+        principal,
+        rate,
+        cursor,
+        segmentEnd,
+        dayCount,
+      )
+      if (interest > 0) {
+        unpaidInterest += interest
+      }
+      cursor = segmentEnd
     }
     lastAccrualDate = target
   }
@@ -154,6 +169,8 @@ export function replayLoan(input: ReplayInput): ReplayResult {
     if (tx.type === 'emiConfigChange') {
       continue
     }
+
+    accrueTo(tx.date)
 
     if (tx.type === 'balanceReconciliation') {
       const calc = principal

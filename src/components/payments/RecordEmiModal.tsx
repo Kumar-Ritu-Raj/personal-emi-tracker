@@ -70,9 +70,8 @@ export function RecordEmiModal({
   return (
     <Modal open={open} title="Monthly EMI payment" onClose={onClose}>
       <p className="mb-3 text-sm text-slate-500">
-        Reduces outstanding principal by the EMI amount. If the bank added interest this
-        period, record <strong>Bank interest on EMI</strong> first so principal goes up,
-        then record this payment.
+        Enter the exact EMI amount paid. It reduces principal by that exact amount.
+        Record <strong>Bank interest on EMI</strong> separately if the bank added interest.
       </p>
       <form className="space-y-3" onSubmit={onSubmit}>
         <Field label="Amount (₹)">

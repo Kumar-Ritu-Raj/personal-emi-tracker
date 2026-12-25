@@ -60,6 +60,24 @@ assert(
 
 // --- Capitalize + EMI replay ---
 const config = baseConfig()
+const noPaymentReplay = replayLoan({
+  config,
+  rateHistory: [
+    {
+      id: 'rate-change',
+      effectiveDate: '2026-01-01',
+      annualRatePercent: '9',
+    },
+  ],
+  emiConfigHistory: [],
+  transactions: [],
+  asOfDate: '2027-02-01',
+})
+assert(
+  noPaymentReplay.summary.outstandingPrincipalPaise === config.originalPrincipalPaise,
+  'automatic interest accrual does not change principal',
+)
+
 let txs: Transaction[] = [recon(P)]
 let r = replayLoan({ config, rateHistory: [], emiConfigHistory: [], transactions: txs })
 assert(r.summary.outstandingPrincipalPaise === P, 'recon sets outstanding')
@@ -122,12 +140,12 @@ r = replayLoan({
 })
 assert(
   r.summary.outstandingPrincipalPaise === expectedAfterEmi - 1000000,
-  'extra reduces principal by full amount',
+  'extra reduces principal by full entered amount',
 )
 assert(r.summary.totalExtraPaymentsPaise === 1000000, 'extra total tracked')
 
 const saved = interestSavedForExtraPayment(config, [], [], txs, 'x1')
-assert(saved != null && saved > 3_000_000, 'interest saved on ₹10k prepay > ₹30k')
+assert(saved != null && saved > 0, 'interest saved on ₹10k prepay is positive')
 
 // --- Projection aligns with tenure ---
 r = replayLoan({

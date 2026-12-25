@@ -1,4 +1,4 @@
-import { addMonths, parseISO } from 'date-fns'
+import { addMonths } from 'date-fns'
 import type {
   EmiConfigChange,
   LoanConfig,
@@ -67,6 +67,7 @@ export function projectLoanClosure(
   const schedule: PeriodBreakdown[] = []
   let due = parseISODate(config.nextEmiDate)
   while (due < lastAccrual) due = addMonths(due, 1)
+  const firstProjectedDue = due
 
   let n = (replay.periods.filter((p) => !p.isProjected).length || 0) + 1
 
@@ -139,7 +140,7 @@ export function projectLoanClosure(
   ) {
     installments = formulaMonths
     closureDate = toISODate(
-      addMonths(parseISO(config.nextEmiDate), Math.max(0, formulaMonths - 1)),
+      addMonths(firstProjectedDue, Math.max(0, formulaMonths - 1)),
     )
   }
 
