@@ -54,14 +54,11 @@ export function buildLoanSummary(
     insufficientTenure || !formulaMonths || formulaMonths <= 0
       ? null
       : formulaMonths
-  let nextDue = parseISO(config.nextEmiDate)
-  const asOfDate = parseISO(asOf)
-  while (nextDue < asOfDate) {
-    nextDue = addMonths(nextDue, 1)
-  }
   const closureFromFormula =
     remainingMonths != null
-      ? toISODate(addMonths(nextDue, Math.max(0, remainingMonths - 1)))
+      ? toISODate(
+          addMonths(parseISO(config.nextEmiDate), Math.max(0, remainingMonths - 1)),
+        )
       : null
   const finalClosure = closureFromFormula ?? projection.closureDate
   const remainingDays =

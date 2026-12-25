@@ -112,7 +112,8 @@ export function PaymentsPage() {
                       </>
                     ) : row.type === 'extra' ? (
                       <>
-                        −<Num>{formatINR(row.principalPaise)}</Num> from principal
+                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from
+                        principal
                         {row.transactionId &&
                         extraInterestSavedPaise.has(row.transactionId) ? (
                           <>
@@ -128,7 +129,7 @@ export function PaymentsPage() {
                       </>
                     ) : row.type === 'emi' ? (
                       <>
-                        −<Num>{formatINR(row.principalPaise)}</Num> from principal
+                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from principal
                         · Left balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
                       </>
                     ) : (
