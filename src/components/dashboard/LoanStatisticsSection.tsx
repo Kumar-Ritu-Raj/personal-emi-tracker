@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import { useLoan } from '../../context/LoanContext'
+import { projectLoanClosure } from '../../services/loanProjection'
 import { formatINR, formatINRPlain } from '../../utils/money'
 import { Card, CardTitle, CardValue } from '../common/Card'
 import { Num } from '../common/Num'
@@ -21,6 +22,7 @@ interface HistoryPoint {
   date: string
   principal: number
   cumulativeInterest: number
+  fullInterest: number | null
   emi: number
   extra: number
   bankInterest: number
@@ -28,7 +30,13 @@ interface HistoryPoint {
 }
 
 export function LoanStatisticsSection() {
-  const { replay, summary } = useLoan()
+  const {
+    replay,
+    summary,
+    loanConfig,
+    rateHistory,
+    emiConfigHistory,
+  } = useLoan()
 
   const history = useMemo(() => {
     if (!replay) return []
@@ -42,6 +50,7 @@ export function LoanStatisticsSection() {
         date: entry.date,
         principal: entry.closingPrincipalPaise,
         cumulativeInterest: 0,
+        fullInterest: null,
         emi: 0,
         extra: 0,
         bankInterest: 0,
@@ -64,8 +73,35 @@ export function LoanStatisticsSection() {
       points.set(entry.date, point)
     }
 
-    return [...points.values()].sort((a, b) => a.date.localeCompare(b.date))
-  }, [replay])
+    const historyPoints = [...points.values()].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    )
+
+    if (!loanConfig) return historyPoints
+
+    return historyPoints.map((point) => {
+      const projection = projectLoanClosure(
+        loanConfig,
+        rateHistory,
+        emiConfigHistory,
+        {
+          ...replay,
+          summary: {
+            ...replay.summary,
+            outstandingPrincipalPaise: point.principal,
+          },
+        },
+        point.date,
+      )
+
+      return {
+        ...point,
+        fullInterest: projection.insufficientEmi
+          ? null
+          : projection.totalFutureInterestPaise,
+      }
+    })
+  }, [replay, loanConfig, rateHistory, emiConfigHistory])
 
   if (!replay || !summary) return null
 
@@ -126,7 +162,7 @@ export function LoanStatisticsSection() {
       <Card>
         <CardTitle>Principal and interest history</CardTitle>
         <p className="mt-1 text-xs text-slate-500">
-          Principal balance and cumulative bank interest entered.
+          Principal balance, full interest remaining, and cumulative bank interest entered.
         </p>
         <div className="mt-3 h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -147,7 +183,11 @@ export function LoanStatisticsSection() {
                 labelFormatter={(value) => formatDateLabel(String(value))}
                 formatter={(value, name) => [
                   formatINRPlain(Number(value)),
-                  name === 'principal' ? 'Principal' : 'Cumulative interest',
+                  name === 'principal'
+                    ? 'Principal'
+                    : name === 'fullInterest'
+                      ? 'Full interest'
+                      : 'Cumulative interest',
                 ]}
               />
               <Legend />
@@ -164,6 +204,14 @@ export function LoanStatisticsSection() {
                 dataKey="cumulativeInterest"
                 name="Cumulative interest"
                 stroke="#f59e0b"
+                strokeWidth={2}
+                dot={history.length < 40}
+              />
+              <Line
+                type="monotone"
+                dataKey="fullInterest"
+                name="Full interest"
+                stroke="#2563eb"
                 strokeWidth={2}
                 dot={history.length < 40}
               />
