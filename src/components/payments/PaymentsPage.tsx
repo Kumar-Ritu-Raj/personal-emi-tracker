@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useLoan } from '../../context/LoanContext'
+import { tenureMonthsForEmi } from '../../services/emiCalculator'
 import { interestSavedForExtraPayment } from '../../services/repaymentSimulator'
 import { formatINR } from '../../utils/money'
+import { formatRemainingMonths } from '../../utils/remainingTenure'
 import { Button } from '../common/Button'
 import { Card, CardTitle } from '../common/Card'
 import { Modal } from '../common/Modal'
@@ -12,8 +14,8 @@ import { ExtraPaymentModal } from './ExtraPaymentModal'
 import { InterestAdjustmentModal } from './InterestAdjustmentModal'
 
 const TYPE_LABELS: Record<string, string> = {
-  emi: 'Monthly EMI payment',
-  extra: 'One-time payment',
+  emi: 'EMI',
+  extra: 'One-time',
   interestAdjustment: 'Bank interest',
   balanceReconciliation: 'Balance update',
 }
@@ -102,35 +104,77 @@ export function PaymentsPage() {
                 </div>
                 <div className="flex-1">
                   <p className="font-medium">
-                    {TYPE_LABELS[row.type] ?? row.description}
+                    <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {TYPE_LABELS[row.type] ?? row.description}
+                    </span>
                   </p>
                   <p className="text-slate-500">
                     {row.type === 'interestAdjustment' ? (
                       <>
-                        +<Num>{formatINR(row.amountPaise)}</Num> interest on principal · Left
-                        balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        Interest on principal: +<Num>{formatINR(row.amountPaise)}</Num>
+                        {' · '}Left balance:{' '}
+                        <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        {' · '}
+                        Remaining:{' '}
+                        <Num>
+                          {formatRemainingMonths(
+                            tenureMonthsForEmi(
+                              row.closingPrincipalPaise,
+                              replay?.currentRatePercent ?? '0',
+                              replay?.currentEmiPaise ?? 0,
+                            ),
+                          )}
+                        </Num>
                       </>
                     ) : row.type === 'extra' ? (
                       <>
-                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from
-                        principal
+                        One-time: −<Num>
+                          {formatINR(row.principalPaise || row.amountPaise)}
+                        </Num>
                         {row.transactionId &&
                         extraInterestSavedPaise.has(row.transactionId) ? (
                           <>
                             {' '}
-                            · Interest only saved till last EMI (est.){' '}
+                            ·{' '}
+                            Interest saved (est.):{' '}
                             <Num>
                               {formatINR(extraInterestSavedPaise.get(row.transactionId)!)}
                             </Num>
                           </>
                         ) : null}
                         {' · '}
-                        Left balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        Left balance:{' '}
+                        <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        {' · '}
+                        Remaining:{' '}
+                        <Num>
+                          {formatRemainingMonths(
+                            tenureMonthsForEmi(
+                              row.closingPrincipalPaise,
+                              replay?.currentRatePercent ?? '0',
+                              replay?.currentEmiPaise ?? 0,
+                            ),
+                          )}
+                        </Num>
                       </>
                     ) : row.type === 'emi' ? (
                       <>
-                        −<Num>{formatINR(row.principalPaise || row.amountPaise)}</Num> from principal
-                        · Left balance <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        EMI: −<Num>
+                          {formatINR(row.principalPaise || row.amountPaise)}
+                        </Num>
+                        {' · '}Left balance:{' '}
+                        <Num>{formatINR(row.closingPrincipalPaise)}</Num>
+                        {' · '}
+                        Remaining:{' '}
+                        <Num>
+                          {formatRemainingMonths(
+                            tenureMonthsForEmi(
+                              row.closingPrincipalPaise,
+                              replay?.currentRatePercent ?? '0',
+                              replay?.currentEmiPaise ?? 0,
+                            ),
+                          )}
+                        </Num>
                       </>
                     ) : (
                       <>
