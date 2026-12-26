@@ -11,6 +11,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from 'recharts'
 import { useLoan } from '../../context/LoanContext'
 import { projectLoanClosure } from '../../services/loanProjection'
@@ -180,11 +181,7 @@ export function LoanStatisticsSection() {
                 width={72}
               />
               <Tooltip
-                labelFormatter={(value) => formatDateLabel(String(value))}
-                formatter={(value, name) => [
-                  formatINRPlain(Number(value)),
-                  String(name),
-                ]}
+                content={(props) => <HistoryTooltip {...props} />}
               />
               <Legend />
               <Line
@@ -197,17 +194,17 @@ export function LoanStatisticsSection() {
               />
               <Line
                 type="monotone"
-                dataKey="cumulativeInterest"
-                name="Cumulative interest"
-                stroke="#f59e0b"
+                dataKey="fullInterest"
+                name="Full interest"
+                stroke="#2563eb"
                 strokeWidth={2}
                 dot={history.length < 40}
               />
               <Line
                 type="monotone"
-                dataKey="fullInterest"
-                name="Full interest"
-                stroke="#2563eb"
+                dataKey="cumulativeInterest"
+                name="Cumulative interest"
+                stroke="#f59e0b"
                 strokeWidth={2}
                 dot={history.length < 40}
               />
@@ -281,4 +278,27 @@ function formatDateTick(value: string) {
 
 function formatDateLabel(value: string) {
   return format(new Date(`${value}T12:00:00`), 'dd MMM yyyy')
+}
+
+function HistoryTooltip({ active, payload, label }: TooltipContentProps) {
+  if (!active || !payload?.length) return null
+
+  const order = ['principal', 'fullInterest', 'cumulativeInterest']
+  const orderedPayload = [...payload].sort(
+    (a, b) =>
+      order.indexOf(String(a.dataKey)) - order.indexOf(String(b.dataKey)),
+  )
+
+  return (
+    <div className="rounded border border-slate-200 bg-white px-3 py-2 text-xs shadow">
+      <p className="mb-1 font-medium text-slate-600">
+        {formatDateLabel(String(label))}
+      </p>
+      {orderedPayload.map((item) => (
+        <p key={String(item.dataKey)} style={{ color: item.color }}>
+          {String(item.name)}: {formatINRPlain(Number(item.value))}
+        </p>
+      ))}
+    </div>
+  )
 }
