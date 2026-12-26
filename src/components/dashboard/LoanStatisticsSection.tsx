@@ -181,7 +181,16 @@ export function LoanStatisticsSection() {
                 width={72}
               />
               <Tooltip
-                content={(props) => <HistoryTooltip {...props} />}
+                content={(props) => (
+                  <ChartTooltip
+                    {...props}
+                    order={[
+                      'principal',
+                      'fullInterest',
+                      'cumulativeInterest',
+                    ]}
+                  />
+                )}
               />
               <Legend />
               <Line
@@ -234,11 +243,17 @@ export function LoanStatisticsSection() {
                 width={72}
               />
               <Tooltip
-                labelFormatter={(value) => formatDateLabel(String(value))}
-                formatter={(value, name) => [
-                  formatINRPlain(Number(value)),
-                  String(name),
-                ]}
+                content={(props) => (
+                  <ChartTooltip
+                    {...props}
+                    order={[
+                      'emi',
+                      'extra',
+                      'bankInterest',
+                      'balanceUpdate',
+                    ]}
+                  />
+                )}
               />
               <Legend />
               <Bar dataKey="emi" name="EMI" fill="#16a34a" />
@@ -280,10 +295,14 @@ function formatDateLabel(value: string) {
   return format(new Date(`${value}T12:00:00`), 'dd MMM yyyy')
 }
 
-function HistoryTooltip({ active, payload, label }: TooltipContentProps) {
+function ChartTooltip({
+  active,
+  payload,
+  label,
+  order,
+}: TooltipContentProps & { order: string[] }) {
   if (!active || !payload?.length) return null
 
-  const order = ['principal', 'fullInterest', 'cumulativeInterest']
   const orderedPayload = [...payload].sort(
     (a, b) =>
       order.indexOf(String(a.dataKey)) - order.indexOf(String(b.dataKey)),
