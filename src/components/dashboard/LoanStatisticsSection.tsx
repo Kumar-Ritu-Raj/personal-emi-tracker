@@ -183,11 +183,7 @@ export function LoanStatisticsSection() {
                 labelFormatter={(value) => formatDateLabel(String(value))}
                 formatter={(value, name) => [
                   formatINRPlain(Number(value)),
-                  name === 'principal'
-                    ? 'Principal'
-                    : name === 'fullInterest'
-                      ? 'Full interest'
-                      : 'Cumulative interest',
+                  String(name),
                 ]}
               />
               <Legend />
