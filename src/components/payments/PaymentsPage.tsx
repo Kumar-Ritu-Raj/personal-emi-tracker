@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { format, parseISO } from 'date-fns'
 import { useLoan } from '../../context/LoanContext'
 import { tenureMonthsForEmi } from '../../services/emiCalculator'
 import { interestSavedForExtraPayment } from '../../services/repaymentSimulator'
@@ -93,21 +94,32 @@ export function PaymentsPage() {
         {history.length === 0 ? (
           <p className="text-sm text-slate-500">No payments recorded yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="space-y-2">
             {history.map((row) => (
               <li
                 key={`${row.date}-${row.transactionId ?? row.type}`}
-                className="flex gap-3 py-3 text-sm"
+                className="rounded-lg border border-slate-200 bg-slate-50/60 p-2 text-sm dark:border-slate-800 dark:bg-slate-900/40"
               >
-                <div className="min-w-[5.5rem]">
-                  <Num className="text-sm">{row.date}</Num>
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Num className="text-sm">
+                      {format(parseISO(row.date), 'dd/MM/yy')}
+                    </Num>
                     <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       {TYPE_LABELS[row.type] ?? row.description}
                     </span>
-                  </p>
+                  </div>
+                  {row.transactionId && (
+                    <Button
+                      variant="ghost"
+                      className="min-h-7 shrink-0 px-2 text-xs text-red-600"
+                      onClick={() => setDeleteTarget(row)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-1">
                   <p className="text-slate-500">
                     {row.type === 'interestAdjustment' ? (
                       <>
@@ -184,15 +196,6 @@ export function PaymentsPage() {
                     )}
                   </p>
                 </div>
-                {row.transactionId && (
-                  <Button
-                    variant="ghost"
-                    className="min-h-8 shrink-0 px-2 text-xs text-red-600"
-                    onClick={() => setDeleteTarget(row)}
-                  >
-                    Delete
-                  </Button>
-                )}
               </li>
             ))}
           </ul>
