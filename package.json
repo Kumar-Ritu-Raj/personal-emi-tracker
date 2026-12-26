@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "deploy": "git push origin main",
     "lint": "oxlint",
     "preview": "vite preview"
   },
