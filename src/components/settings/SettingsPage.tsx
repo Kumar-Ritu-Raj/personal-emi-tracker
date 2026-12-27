@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -12,7 +12,13 @@ import { Card, CardTitle } from '../common/Card'
 import { CurrencyInput } from '../common/CurrencyInput'
 import { DateInput } from '../common/DateInput'
 import { Modal } from '../common/Modal'
-import type { BalanceReconciliationTransaction, LoanConfig, RateChange, Transaction } from '../../types/loan'
+import type {
+  BackupPayload,
+  BalanceReconciliationTransaction,
+  LoanConfig,
+  RateChange,
+  Transaction,
+} from '../../types/loan'
 
 const SETTINGS_RECON_ID = 'settings-outstanding'
 
@@ -108,12 +114,21 @@ export function SettingsPage() {
     summary,
     saveLoanSetup,
     resetAllData,
+    exportData,
+    parseImport,
+    importData,
   } = useLoan()
   const { mode, setTheme } = useTheme()
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
+  const [backupMessage, setBackupMessage] = useState<string | null>(null)
+  const [backupError, setBackupError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [pendingImport, setPendingImport] = useState<BackupPayload | null>(null)
+  const importInputRef = useRef<HTMLInputElement>(null)
 
   const {
     register,
@@ -205,6 +220,58 @@ export function SettingsPage() {
     }
   }
 
+  const onExport = async () => {
+    setBackupError(null)
+    setBackupMessage(null)
+    setExporting(true)
+    try {
+      const data = await exportData()
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `personal-emi-tracker-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      setBackupMessage('Backup downloaded.')
+    } catch {
+      setBackupError('Could not export data. Try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const onImportFile = async (file: File) => {
+    setBackupError(null)
+    setBackupMessage(null)
+    try {
+      const raw = JSON.parse(await file.text()) as unknown
+      setPendingImport(parseImport(raw))
+    } catch {
+      setBackupError('This file is not a valid Personal EMI Tracker backup.')
+    }
+  }
+
+  const onConfirmImport = async () => {
+    if (!pendingImport) return
+    setBackupError(null)
+    setBackupMessage(null)
+    setImporting(true)
+    try {
+      await importData(pendingImport)
+      setPendingImport(null)
+      setBackupMessage('Backup imported successfully.')
+    } catch {
+      setBackupError('Could not import this backup. Your existing data was not changed.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <Card>
@@ -254,6 +321,40 @@ export function SettingsPage() {
       </Card>
 
       <Card>
+        <CardTitle className="mb-2">Backup & restore</CardTitle>
+        <p className="mb-3 text-sm text-slate-500">
+          Export all loan data as a JSON file, or import a backup from another device.
+          Importing replaces all current data.
+        </p>
+        {backupError && <Banner tone="error">{backupError}</Banner>}
+        {backupMessage && <Banner tone="success">{backupMessage}</Banner>}
+        <div className="mt-3 space-y-2">
+          <Button className="w-full" onClick={() => void onExport()} disabled={exporting}>
+            {exporting ? 'Exporting…' : 'Export all data'}
+          </Button>
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => importInputRef.current?.click()}
+            disabled={importing}
+          >
+            Import backup
+          </Button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void onImportFile(file)
+            }}
+          />
+        </div>
+      </Card>
+
+      <Card>
         <CardTitle className="mb-2">Reset</CardTitle>
         <p className="mb-3 text-sm text-slate-500">
           Clear all loan data and payment history. Then enter your details above and save.
@@ -297,6 +398,34 @@ export function SettingsPage() {
           Yes, clear everything
         </Button>
         <Button variant="ghost" className="w-full" onClick={() => setResetOpen(false)}>
+          Cancel
+        </Button>
+      </Modal>
+
+      <Modal
+        open={pendingImport !== null}
+        title="Import this backup?"
+        onClose={() => {
+          if (!importing) setPendingImport(null)
+        }}
+      >
+        <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
+          This replaces your current loan setup, rate history, EMI history, and every payment
+          record on this device. You cannot undo this.
+        </p>
+        <Button
+          className="mb-2 w-full"
+          onClick={() => void onConfirmImport()}
+          disabled={importing}
+        >
+          {importing ? 'Importing…' : 'Yes, replace all data'}
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full"
+          onClick={() => setPendingImport(null)}
+          disabled={importing}
+        >
           Cancel
         </Button>
       </Modal>
