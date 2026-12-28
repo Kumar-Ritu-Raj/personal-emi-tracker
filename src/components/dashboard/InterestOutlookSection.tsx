@@ -28,9 +28,8 @@ export function InterestOutlookSection() {
       <CardValue className="mt-1 text-2xl">
         {futureInterestPaise != null ? formatINR(futureInterestPaise) : '—'}
       </CardValue>
-      <p className="mt-1 text-xs text-slate-500">
-        All interest still to be capitalized till the loan closes — planning only, at current
-        rate and EMI.
+      <p className="mt-1 text-[10px] text-slate-500 sm:text-xs">
+        Estimated interest until loan closes.
       </p>
       {summary.insufficientEmi && (
         <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">

@@ -224,7 +224,7 @@ export function LoanStatisticsSection() {
               <Line
                 type="monotone"
                 dataKey="principal"
-                name="Principal"
+                name="Left Principal"
                 stroke="#16a34a"
                 strokeWidth={2}
                 dot={history.length < 40}
@@ -232,7 +232,7 @@ export function LoanStatisticsSection() {
               <Line
                 type="monotone"
                 dataKey="fullInterest"
-                name="Full interest"
+                name="Left Full Interest"
                 stroke="#2563eb"
                 strokeWidth={2}
                 dot={history.length < 40}

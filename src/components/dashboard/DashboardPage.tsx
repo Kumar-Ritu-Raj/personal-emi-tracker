@@ -5,6 +5,7 @@ import { formatRemainingTenure } from '../../utils/remainingTenure'
 import { Card, CardTitle, CardValue } from '../common/Card'
 import { Num, NumText } from '../common/Num'
 import { InterestOutlookSection } from './InterestOutlookSection'
+import { InterestSavingsSection } from './InterestSavingsSection'
 import { LoanStatisticsSection } from './LoanStatisticsSection'
 import { format } from 'date-fns'
 
@@ -74,7 +75,6 @@ export function DashboardPage() {
                 ? format(new Date(summary.closureDate + 'T12:00:00'), 'dd MMM yyyy')
                 : '—'
           }
-          className="col-span-2 sm:col-span-1"
         />
         <Stat
           label="Monthly interest (P×rate÷12)"
@@ -82,7 +82,10 @@ export function DashboardPage() {
         />
       </div>
 
-      <InterestOutlookSection />
+      <div className="grid grid-cols-2 gap-3">
+        <InterestOutlookSection />
+        <InterestSavingsSection />
+      </div>
 
       <LoanStatisticsSection />
 

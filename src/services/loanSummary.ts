@@ -10,6 +10,7 @@ import { tenureMonthsForEmi } from './emiCalculator'
 import { monthlyInterestMonthlyRestPaise, toISODate } from './interestCalculator'
 import { replayLoan } from './loanReplay'
 import { projectLoanClosure } from './loanProjection'
+import { interestSavedForExtraPayment } from './repaymentSimulator'
 
 export function buildLoanSummary(
   config: LoanConfig,
@@ -69,10 +70,23 @@ export function buildLoanSummary(
       ? Math.max(0, differenceInCalendarDays(parseISO(finalClosure), parseISO(asOf)))
       : null
 
+  const interestSaved = transactions.reduce((total, transaction) => {
+    if (transaction.type !== 'extra' || !transaction.id) return total
+    return (
+      total +
+      (interestSavedForExtraPayment(
+        config,
+        rateHistory,
+        emiConfigHistory,
+        transactions,
+        transaction.id,
+      ) ?? 0)
+    )
+  }, 0)
   const baselineReplay = replayLoan({
     config,
-    rateHistory: [],
-    emiConfigHistory: [],
+    rateHistory,
+    emiConfigHistory,
     transactions: transactions.filter((t) => t.type !== 'extra'),
     asOfDate: asOf,
   })
@@ -84,10 +98,6 @@ export function buildLoanSummary(
     asOf,
   )
   const withExtraProj = projection
-  const interestSaved = Math.max(
-    0,
-    baselineProj.totalFutureInterestPaise - withExtraProj.totalFutureInterestPaise,
-  )
   const monthsSaved = Math.max(
     0,
     baselineProj.remainingInstallments - withExtraProj.remainingInstallments,
