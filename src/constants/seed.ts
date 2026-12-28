@@ -13,7 +13,7 @@ export function createSampleBackup(): BackupPayload {
       originalPrincipalPaise: rupeesToPaise(3500000),
       seedOutstandingPaise: rupeesToPaise(2743234),
       seedOutstandingDate: seedDate,
-      annualInterestRatePercent: '7.5',
+      annualInterestRatePercent: '7.25',
       monthlyEmiPaise: rupeesToPaise(26500),
       loanStartDate: loanStart,
       emiDayOfMonth: 5,
@@ -27,7 +27,22 @@ export function createSampleBackup(): BackupPayload {
       {
         id: 'rate-1',
         effectiveDate: loanStart,
+        annualRatePercent: '7.25',
+      },
+      {
+        id: 'rate-2',
+        effectiveDate: '2026-10-01',
+        annualRatePercent: '7.45',
+      },
+      {
+        id: 'rate-3',
+        effectiveDate: '2026-11-01',
         annualRatePercent: '7.5',
+      },
+      {
+        id: 'rate-4',
+        effectiveDate: '2026-12-01',
+        annualRatePercent: '8',
       },
     ],
     emiConfigHistory: [],
