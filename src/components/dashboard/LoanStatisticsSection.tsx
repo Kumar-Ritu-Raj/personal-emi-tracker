@@ -27,7 +27,6 @@ interface HistoryPoint {
   emi: number
   extra: number
   bankInterest: number
-  balanceUpdate: number
 }
 
 export function LoanStatisticsSection() {
@@ -55,7 +54,6 @@ export function LoanStatisticsSection() {
         emi: 0,
         extra: 0,
         bankInterest: 0,
-        balanceUpdate: 0,
       }
 
       point.principal = entry.closingPrincipalPaise
@@ -66,8 +64,6 @@ export function LoanStatisticsSection() {
         point.emi += entry.amountPaise
       } else if (entry.type === 'extra') {
         point.extra += entry.amountPaise
-      } else if (entry.type === 'balanceReconciliation') {
-        point.balanceUpdate += Math.abs(entry.amountPaise)
       }
 
       point.cumulativeInterest = cumulativeInterest
@@ -103,6 +99,19 @@ export function LoanStatisticsSection() {
       }
     })
   }, [replay, loanConfig, rateHistory, emiConfigHistory])
+
+  const paymentTotals = useMemo(
+    () =>
+      history.reduce(
+        (totals, point) => ({
+          emi: totals.emi + point.emi,
+          extra: totals.extra + point.extra,
+          bankInterest: totals.bankInterest + point.bankInterest,
+        }),
+        { emi: 0, extra: 0, bankInterest: 0 },
+      ),
+    [history],
+  )
 
   if (!replay || !summary) return null
 
@@ -225,7 +234,7 @@ export function LoanStatisticsSection() {
       <Card>
         <CardTitle>Payment history by type</CardTitle>
         <p className="mt-1 text-xs text-slate-500">
-          EMI, one-time, bank interest, and balance update amounts on each date.
+          EMI, one-time, and bank interest amounts on each date.
         </p>
         <div className="mt-3 h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -250,16 +259,27 @@ export function LoanStatisticsSection() {
                       'emi',
                       'extra',
                       'bankInterest',
-                      'balanceUpdate',
                     ]}
                   />
                 )}
               />
-              <Legend />
+              <Legend
+                formatter={(value, entry) => {
+                  const dataKey = String(entry.dataKey)
+                  const total =
+                    dataKey === 'emi'
+                      ? paymentTotals.emi
+                      : dataKey === 'extra'
+                        ? paymentTotals.extra
+                        : dataKey === 'bankInterest'
+                          ? paymentTotals.bankInterest
+                          : 0
+                  return `${String(value)}: ${formatINR(total)}`
+                }}
+              />
               <Bar dataKey="emi" name="EMI" fill="#16a34a" />
               <Bar dataKey="extra" name="One-time" fill="#2563eb" />
               <Bar dataKey="bankInterest" name="Bank interest" fill="#f59e0b" />
-              <Bar dataKey="balanceUpdate" name="Balance update" fill="#64748b" />
             </BarChart>
           </ResponsiveContainer>
         </div>
