@@ -39,6 +39,16 @@ input[type='datetime-local'] {
   color-scheme: dark;
 }
 
+.loan-chart-dot {
+  r: 3px;
+}
+
+@media (max-width: 640px) {
+  .loan-chart-dot {
+    r: 2px;
+  }
+}
+
 input[type='date']::-webkit-calendar-picker-indicator,
 input[type='datetime-local']::-webkit-calendar-picker-indicator {
   cursor: pointer;

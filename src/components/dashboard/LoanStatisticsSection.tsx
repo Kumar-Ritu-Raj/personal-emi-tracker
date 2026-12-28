@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
   type DefaultLegendContentProps,
+  type DotItemDotProps,
   type TooltipContentProps,
 } from 'recharts'
 import { useLoan } from '../../context/LoanContext'
@@ -201,7 +202,7 @@ export function LoanStatisticsSection() {
                 name="Left Principal"
                 stroke="#0ea5e9"
                 strokeWidth={2}
-                dot={history.length < 40}
+                dot={history.length < 40 ? ChartDot : false}
               />
               <Line
                 type="monotone"
@@ -209,15 +210,15 @@ export function LoanStatisticsSection() {
                 name="Left Full Interest"
                 stroke="#2563eb"
                 strokeWidth={2}
-                dot={history.length < 40}
+                dot={history.length < 40 ? ChartDot : false}
               />
               <Line
                 type="monotone"
                 dataKey="interestSaved"
-                name="Full interest saved on one time"
+                name="Interest saved"
                 stroke="#16a34a"
                 strokeWidth={2}
-                dot={history.length < 40}
+                dot={history.length < 40 ? ChartDot : false}
               />
               <Line
                 type="monotone"
@@ -225,7 +226,7 @@ export function LoanStatisticsSection() {
                 name="Bank interest"
                 stroke="#f59e0b"
                 strokeWidth={2}
-                dot={history.length < 40}
+                dot={history.length < 40 ? ChartDot : false}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -287,6 +288,22 @@ export function LoanStatisticsSection() {
       </Card>
 
     </section>
+  )
+}
+
+function ChartDot({ cx, cy, stroke }: DotItemDotProps) {
+  if (cx == null || cy == null) return null
+
+  return (
+    <circle
+      className="loan-chart-dot"
+      cx={cx}
+      cy={cy}
+      r={3}
+      fill="white"
+      stroke={stroke}
+      strokeWidth={2}
+    />
   )
 }
 
