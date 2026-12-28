@@ -16,14 +16,16 @@ import {
 } from 'recharts'
 import { useLoan } from '../../context/LoanContext'
 import { projectLoanClosure } from '../../services/loanProjection'
+import { interestSavedForExtraPayment } from '../../services/repaymentSimulator'
 import { formatINR, formatINRPlain } from '../../utils/money'
-import { Card, CardTitle, CardValue } from '../common/Card'
+import { Card, CardTitle } from '../common/Card'
 
 interface HistoryPoint {
   date: string
   principal: number
   cumulativeInterest: number
   fullInterest: number | null
+  interestSaved: number
   emi: number
   extra: number
   bankInterest: number
@@ -36,6 +38,7 @@ export function LoanStatisticsSection() {
     loanConfig,
     rateHistory,
     emiConfigHistory,
+    transactions,
   } = useLoan()
 
   const history = useMemo(() => {
@@ -43,6 +46,7 @@ export function LoanStatisticsSection() {
 
     const points = new Map<string, HistoryPoint>()
     let cumulativeInterest = 0
+    let cumulativeInterestSaved = 0
 
     for (const entry of replay.ledger) {
       const existing = points.get(entry.date)
@@ -51,6 +55,7 @@ export function LoanStatisticsSection() {
         principal: entry.closingPrincipalPaise,
         cumulativeInterest: 0,
         fullInterest: null,
+        interestSaved: 0,
         emi: 0,
         extra: 0,
         bankInterest: 0,
@@ -64,9 +69,20 @@ export function LoanStatisticsSection() {
         point.emi += entry.amountPaise
       } else if (entry.type === 'extra') {
         point.extra += entry.amountPaise
+        if (loanConfig && entry.transactionId) {
+          cumulativeInterestSaved +=
+            interestSavedForExtraPayment(
+              loanConfig,
+              rateHistory,
+              emiConfigHistory,
+              transactions,
+              entry.transactionId,
+            ) ?? 0
+        }
       }
 
       point.cumulativeInterest = cumulativeInterest
+      point.interestSaved = cumulativeInterestSaved
       points.set(entry.date, point)
     }
 
@@ -98,7 +114,7 @@ export function LoanStatisticsSection() {
           : projection.totalFutureInterestPaise,
       }
     })
-  }, [replay, loanConfig, rateHistory, emiConfigHistory])
+  }, [replay, loanConfig, rateHistory, emiConfigHistory, transactions])
 
   const paymentTotals = useMemo(
     () =>
@@ -120,15 +136,12 @@ export function LoanStatisticsSection() {
     return {
       principal: latest.principal,
       fullInterest: latest.fullInterest,
+      interestSaved: latest.interestSaved,
       cumulativeInterest: latest.cumulativeInterest,
     }
   }, [history])
 
   if (!replay || !summary) return null
-
-  const closureDate = summary.closureDate
-    ? format(new Date(`${summary.closureDate}T12:00:00`), 'dd MMM yyyy')
-    : '—'
 
   return (
     <section className="space-y-3" aria-labelledby="loan-statistics-title">
@@ -168,6 +181,7 @@ export function LoanStatisticsSection() {
                     order={[
                       'principal',
                       'fullInterest',
+                      'interestSaved',
                       'cumulativeInterest',
                     ]}
                   />
@@ -185,7 +199,7 @@ export function LoanStatisticsSection() {
                 type="monotone"
                 dataKey="principal"
                 name="Left Principal"
-                stroke="#16a34a"
+                stroke="#0ea5e9"
                 strokeWidth={2}
                 dot={history.length < 40}
               />
@@ -194,6 +208,14 @@ export function LoanStatisticsSection() {
                 dataKey="fullInterest"
                 name="Left Full Interest"
                 stroke="#2563eb"
+                strokeWidth={2}
+                dot={history.length < 40}
+              />
+              <Line
+                type="monotone"
+                dataKey="interestSaved"
+                name="Full interest saved on one time"
+                stroke="#16a34a"
                 strokeWidth={2}
                 dot={history.length < 40}
               />
@@ -264,13 +286,6 @@ export function LoanStatisticsSection() {
         </div>
       </Card>
 
-      <Card>
-        <CardTitle>Estimated closure</CardTitle>
-        <CardValue className="mt-1 text-2xl">{closureDate}</CardValue>
-        <p className="mt-1 text-xs text-slate-500">
-          Based on the current principal, rate, and monthly EMI.
-        </p>
-      </Card>
     </section>
   )
 }
@@ -290,6 +305,7 @@ function HistoryLegend({
   values: {
     principal: number
     fullInterest: number | null
+    interestSaved: number
     cumulativeInterest: number
   } | null
 }) {
@@ -304,6 +320,8 @@ function HistoryLegend({
             ? values?.principal
             : dataKey === 'fullInterest'
               ? values?.fullInterest
+              : dataKey === 'interestSaved'
+                ? values?.interestSaved
               : dataKey === 'cumulativeInterest'
                 ? values?.cumulativeInterest
                 : null
