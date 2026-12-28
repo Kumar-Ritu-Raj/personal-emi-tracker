@@ -11,6 +11,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type DefaultLegendContentProps,
   type TooltipContentProps,
 } from 'recharts'
 import { useLoan } from '../../context/LoanContext'
@@ -113,6 +114,17 @@ export function LoanStatisticsSection() {
     [history],
   )
 
+  const latestHistoryValues = useMemo(() => {
+    const latest = history[history.length - 1]
+    if (!latest) return null
+
+    return {
+      principal: latest.principal,
+      fullInterest: latest.fullInterest,
+      cumulativeInterest: latest.cumulativeInterest,
+    }
+  }, [history])
+
   if (!replay || !summary) return null
 
   const emiPaid = replay.ledger
@@ -201,7 +213,14 @@ export function LoanStatisticsSection() {
                   />
                 )}
               />
-              <Legend />
+              <Legend
+                content={(props) => (
+                  <HistoryLegend
+                    {...props}
+                    values={latestHistoryValues}
+                  />
+                )}
+              />
               <Line
                 type="monotone"
                 dataKey="principal"
@@ -221,7 +240,7 @@ export function LoanStatisticsSection() {
               <Line
                 type="monotone"
                 dataKey="cumulativeInterest"
-                name="Cumulative interest"
+                name="Bank interest"
                 stroke="#f59e0b"
                 strokeWidth={2}
                 dot={history.length < 40}
@@ -313,6 +332,49 @@ function formatDateTick(value: string) {
 
 function formatDateLabel(value: string) {
   return format(new Date(`${value}T12:00:00`), 'dd MMM yyyy')
+}
+
+function HistoryLegend({
+  payload,
+  values,
+}: DefaultLegendContentProps & {
+  values: {
+    principal: number
+    fullInterest: number | null
+    cumulativeInterest: number
+  } | null
+}) {
+  if (!payload) return null
+
+  return (
+    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+      {payload.map((item) => {
+        const dataKey = String(item.dataKey)
+        const amount =
+          dataKey === 'principal'
+            ? values?.principal
+            : dataKey === 'fullInterest'
+              ? values?.fullInterest
+              : dataKey === 'cumulativeInterest'
+                ? values?.cumulativeInterest
+                : null
+
+        return (
+          <span
+            key={dataKey}
+            className="inline-flex items-center"
+            style={{ color: item.color }}
+          >
+            <span aria-hidden="true" className="mr-1 font-bold">
+              →
+            </span>
+            {String(item.value)}:{' '}
+            {amount != null ? formatINR(amount) : '—'}
+          </span>
+        )
+      })}
+    </div>
+  )
 }
 
 function ChartTooltip({
