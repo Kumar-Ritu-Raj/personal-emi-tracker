@@ -18,7 +18,6 @@ import { useLoan } from '../../context/LoanContext'
 import { projectLoanClosure } from '../../services/loanProjection'
 import { formatINR, formatINRPlain } from '../../utils/money'
 import { Card, CardTitle, CardValue } from '../common/Card'
-import { Num } from '../common/Num'
 
 interface HistoryPoint {
   date: string
@@ -127,20 +126,9 @@ export function LoanStatisticsSection() {
 
   if (!replay || !summary) return null
 
-  const emiPaid = replay.ledger
-    .filter((entry) => entry.type === 'emi')
-    .reduce((total, entry) => total + entry.amountPaise, 0)
-  const totalInterest =
-    summary.estimatedFutureInterestPaise != null
-      ? summary.totalInterestPaidPaise + summary.estimatedFutureInterestPaise
-      : null
   const closureDate = summary.closureDate
     ? format(new Date(`${summary.closureDate}T12:00:00`), 'dd MMM yyyy')
     : '—'
-  const timeToClose =
-    summary.remainingDays != null
-      ? `${summary.remainingDays.toLocaleString('en-IN')} days`
-      : '—'
 
   return (
     <section className="space-y-3" aria-labelledby="loan-statistics-title">
@@ -151,34 +139,6 @@ export function LoanStatisticsSection() {
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Full transaction history and projections calculated from current principal and rate.
         </p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Statistic
-          label="Principal outstanding"
-          value={formatINR(summary.outstandingPrincipalPaise)}
-        />
-        <Statistic
-          label="Total EMI paid"
-          value={formatINR(emiPaid)}
-        />
-        <Statistic
-          label="One-time payments"
-          value={formatINR(summary.totalExtraPaymentsPaise)}
-        />
-        <Statistic
-          label="Total interest"
-          value={totalInterest != null ? formatINR(totalInterest) : '—'}
-        />
-        <Statistic
-          label="EMIs to close"
-          value={
-            summary.remainingMonths != null
-              ? `${summary.remainingMonths.toLocaleString('en-IN')} EMIs`
-              : '—'
-          }
-        />
-        <Statistic label="Time to close" value={timeToClose} />
       </div>
 
       <Card>
@@ -312,17 +272,6 @@ export function LoanStatisticsSection() {
         </p>
       </Card>
     </section>
-  )
-}
-
-function Statistic({ label, value }: { label: string; value: string }) {
-  return (
-    <Card>
-      <CardTitle>{label}</CardTitle>
-      <p className="mt-1 text-lg">
-        <Num>{value}</Num>
-      </p>
-    </Card>
   )
 }
 
