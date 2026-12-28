@@ -24,7 +24,7 @@ export function InterestOutlookSection() {
 
   return (
     <Card>
-      <CardTitle>Total interest</CardTitle>
+      <CardTitle>Total interest left</CardTitle>
       <CardValue className="mt-1 text-2xl">
         {futureInterestPaise != null ? formatINR(futureInterestPaise) : '—'}
       </CardValue>
