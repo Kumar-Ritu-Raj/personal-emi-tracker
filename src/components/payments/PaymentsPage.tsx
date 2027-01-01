@@ -5,6 +5,7 @@ import { tenureMonthsForEmi } from '../../services/emiCalculator'
 import { interestSavedForExtraPayment } from '../../services/repaymentSimulator'
 import { formatINR } from '../../utils/money'
 import { formatRemainingMonths } from '../../utils/remainingTenure'
+import { compareNewestCreatedFirst } from '../../utils/createdAt'
 import { Button } from '../common/Button'
 import { Card, CardTitle } from '../common/Card'
 import { Modal } from '../common/Modal'
@@ -43,8 +44,26 @@ export function PaymentsPage() {
           l.type !== 'accrual' &&
           l.type !== 'balanceReconciliation',
       )
-      .sort((a, b) => b.date.localeCompare(a.date))
+      .sort(compareNewestCreatedFirst)
   }, [replay?.ledger])
+
+  const remainingForEntry = (principalPaise: number, date: string) => {
+    let rate = loanConfig?.annualInterestRatePercent ?? '0'
+    for (const change of [...rateHistory].sort((a, b) =>
+      a.effectiveDate.localeCompare(b.effectiveDate),
+    )) {
+      if (change.effectiveDate <= date) rate = change.annualRatePercent
+    }
+
+    let emi = loanConfig?.monthlyEmiPaise ?? 0
+    for (const change of [...emiConfigHistory].sort((a, b) =>
+      a.effectiveDate.localeCompare(b.effectiveDate),
+    )) {
+      if (change.effectiveDate <= date) emi = change.monthlyEmiPaise
+    }
+
+    return formatRemainingMonths(tenureMonthsForEmi(principalPaise, rate, emi))
+  }
 
   const extraInterestSavedPaise = useMemo(() => {
     const map = new Map<string, number>()
@@ -86,10 +105,10 @@ export function PaymentsPage() {
       </div>
 
       <Card>
-        <CardTitle className="mb-1">Payment history</CardTitle>
+        <CardTitle className="mb-1">Payment statement</CardTitle>
         <p className="mb-3 text-xs text-slate-500">
-          One-time payments: principal reduced is separate. Interest saved is interest only (not
-          including the prepayment amount).
+          Newest transaction first, based on the time it was created.
+          One-time principal reduction and interest saved are shown separately.
         </p>
         {history.length === 0 ? (
           <p className="text-sm text-slate-500">No payments recorded yet.</p>
@@ -129,13 +148,7 @@ export function PaymentsPage() {
                         {' · '}
                         Remaining:{' '}
                         <Num>
-                          {formatRemainingMonths(
-                            tenureMonthsForEmi(
-                              row.closingPrincipalPaise,
-                              replay?.currentRatePercent ?? '0',
-                              replay?.currentEmiPaise ?? 0,
-                            ),
-                          )}
+                          {remainingForEntry(row.closingPrincipalPaise, row.date)}
                         </Num>
                       </>
                     ) : row.type === 'extra' ? (
@@ -158,13 +171,7 @@ export function PaymentsPage() {
                         {' · '}
                         Remaining:{' '}
                         <Num>
-                          {formatRemainingMonths(
-                            tenureMonthsForEmi(
-                              row.closingPrincipalPaise,
-                              replay?.currentRatePercent ?? '0',
-                              replay?.currentEmiPaise ?? 0,
-                            ),
-                          )}
+                          {remainingForEntry(row.closingPrincipalPaise, row.date)}
                         </Num>
                       </>
                     ) : row.type === 'emi' ? (
@@ -175,13 +182,7 @@ export function PaymentsPage() {
                         {' · '}
                         Remaining:{' '}
                         <Num>
-                          {formatRemainingMonths(
-                            tenureMonthsForEmi(
-                              row.closingPrincipalPaise,
-                              replay?.currentRatePercent ?? '0',
-                              replay?.currentEmiPaise ?? 0,
-                            ),
-                          )}
+                          {remainingForEntry(row.closingPrincipalPaise, row.date)}
                         </Num>
                       </>
                     ) : (

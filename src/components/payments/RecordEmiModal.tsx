@@ -11,12 +11,22 @@ import { CurrencyInput } from '../common/CurrencyInput'
 import { DateInput } from '../common/DateInput'
 import { Modal } from '../common/Modal'
 
-const schema = z.object({
-  amount: z.string().min(1),
-  date: z.string().min(1),
-  status: z.enum(['paid', 'partial', 'missed', 'delayed']),
-  notes: z.string().optional(),
-})
+const schema = z
+  .object({
+    amount: z.string().min(1),
+    date: z.string().min(1),
+    status: z.enum(['paid', 'partial', 'missed', 'delayed']),
+    notes: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status !== 'missed' && parseRupeeInput(data.amount) <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter an EMI amount greater than ₹0',
+        path: ['amount'],
+      })
+    }
+  })
 
 type Form = z.infer<typeof schema>
 
@@ -60,6 +70,7 @@ export function RecordEmiModal({
       type: 'emi',
       amountPaise,
       date: data.date,
+      createdAt: new Date().toISOString(),
       status: data.status,
       notes: data.notes,
     })
@@ -71,6 +82,7 @@ export function RecordEmiModal({
     <Modal open={open} title="Monthly EMI payment" onClose={onClose}>
       <p className="mb-3 text-sm text-slate-500">
         Enter the exact EMI amount paid. It reduces principal by that exact amount.
+        A missed EMI reduces principal by ₹0.
         Record <strong>Bank interest on EMI</strong> separately if the bank added interest.
       </p>
       <form className="space-y-3" onSubmit={onSubmit}>

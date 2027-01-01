@@ -12,7 +12,10 @@ import { DateInput } from '../common/DateInput'
 import { Modal } from '../common/Modal'
 
 const schema = z.object({
-  amount: z.string().min(1),
+  amount: z
+    .string()
+    .min(1)
+    .refine((value) => parseRupeeInput(value) > 0, 'Enter an amount greater than ₹0'),
   date: z.string().min(1),
   notes: z.string().optional(),
 })
@@ -50,6 +53,7 @@ export function ExtraPaymentModal({
       type: 'extra',
       amountPaise: parseRupeeInput(data.amount),
       date: data.date,
+      createdAt: new Date().toISOString(),
       notes: data.notes ?? 'Extra prepayment',
     })
     setConfirm(false)

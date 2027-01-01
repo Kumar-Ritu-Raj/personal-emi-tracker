@@ -149,7 +149,11 @@ export function LoanProvider({ children }: { children: ReactNode }) {
   const addTransaction = useCallback(
     async (tx: Transaction) => {
       const id = tx.id || generateId('tx')
-      const withId = { ...tx, id }
+      const withId = {
+        ...tx,
+        id,
+        createdAt: tx.createdAt ?? new Date().toISOString(),
+      }
       setState((s) => ({
         ...s,
         transactions: [...s.transactions, withId].sort((a, b) =>
@@ -163,13 +167,17 @@ export function LoanProvider({ children }: { children: ReactNode }) {
 
   const updateTransaction = useCallback(
     async (tx: Transaction) => {
+      const withCreatedAt = {
+        ...tx,
+        createdAt: tx.createdAt ?? new Date().toISOString(),
+      }
       setState((s) => ({
         ...s,
         transactions: s.transactions
-          .map((t) => (t.id === tx.id ? tx : t))
+          .map((t) => (t.id === tx.id ? withCreatedAt : t))
           .sort((a, b) => a.date.localeCompare(b.date)),
       }))
-      await upsertTransaction(tx)
+      await upsertTransaction(withCreatedAt)
     },
     [],
   )

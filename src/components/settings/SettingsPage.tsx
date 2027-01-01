@@ -22,22 +22,50 @@ import type {
 
 const SETTINGS_RECON_ID = 'settings-outstanding'
 
-const loanSchema = z.object({
-  originalPrincipal: z.string().min(1, 'Required'),
-  leftPrincipal: z.string().min(1, 'Required'),
-  annualRate: z.string().min(1, 'Required'),
-  monthlyEmi: z.string().min(1, 'Required'),
-  loanStartDate: z.string().min(1, 'Required'),
-  emiDay: z
-    .string()
-    .min(1, 'Required')
-    .refine((s) => {
-      const n = Number(s)
-      return Number.isFinite(n) && n >= 1 && n <= 31
-    }, 'Day 1–31'),
-  nextEmiDate: z.string().min(1, 'Required'),
-  dayCount: z.union([z.literal('365'), z.literal('360')]),
-})
+const loanSchema = z
+  .object({
+    originalPrincipal: z.string().min(1, 'Required'),
+    leftPrincipal: z.string().min(1, 'Required'),
+    annualRate: z
+      .string()
+      .min(1, 'Required')
+      .refine((value) => {
+        const rate = Number(value)
+        return Number.isFinite(rate) && rate >= 0 && rate <= 100
+      }, 'Use a rate from 0 to 100'),
+    monthlyEmi: z.string().min(1, 'Required'),
+    loanStartDate: z.string().min(1, 'Required'),
+    emiDay: z
+      .string()
+      .min(1, 'Required')
+      .refine((s) => {
+        const n = Number(s)
+        return Number.isFinite(n) && n >= 1 && n <= 31
+      }, 'Day 1–31'),
+    nextEmiDate: z.string().min(1, 'Required'),
+    dayCount: z.union([z.literal('365'), z.literal('360')]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.nextEmiDate < data.loanStartDate) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Next EMI date cannot be before loan start',
+        path: ['nextEmiDate'],
+      })
+    }
+
+    const nextDateDay = Number(data.nextEmiDate.slice(-2))
+    if (
+      Number.isFinite(nextDateDay) &&
+      nextDateDay !== Number(data.emiDay)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Next EMI date must use the EMI day of month',
+        path: ['nextEmiDate'],
+      })
+    }
+  })
 
 type LoanForm = z.infer<typeof loanSchema>
 
@@ -101,6 +129,7 @@ function buildTransactionsWithOutstanding(
     type: 'balanceReconciliation',
     date: asOfDate,
     bankOutstandingPaise: leftPaise,
+    createdAt: new Date().toISOString(),
     notes: 'Principal left (from settings)',
   }
   return [...withoutSetupRecon, recon].sort((a, b) => a.date.localeCompare(b.date))

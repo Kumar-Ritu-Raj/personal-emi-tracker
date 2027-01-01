@@ -43,6 +43,7 @@ export interface EmiConfigChange {
 export interface TransactionBase {
   id: string
   date: string
+  createdAt?: string
   notes?: string
 }
 
@@ -61,8 +62,6 @@ export interface ExtraPaymentTransaction extends TransactionBase {
 export interface InterestAdjustmentTransaction extends TransactionBase {
   type: 'interestAdjustment'
   amountPaise: number
-  /** When true, replaces engine accrual for the period rather than adding */
-  replaceAccrual?: boolean
 }
 
 export interface BalanceReconciliationTransaction extends TransactionBase {
@@ -91,6 +90,7 @@ export interface LedgerEntry {
   principalPaise: number
   closingPrincipalPaise: number
   transactionId?: string
+  createdAt?: string
 }
 
 export interface PeriodBreakdown {

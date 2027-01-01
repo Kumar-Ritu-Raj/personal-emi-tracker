@@ -12,9 +12,11 @@ import { DateInput } from '../common/DateInput'
 import { Modal } from '../common/Modal'
 
 const schema = z.object({
-  amount: z.string().min(1),
+  amount: z
+    .string()
+    .min(1)
+    .refine((value) => parseRupeeInput(value) > 0, 'Enter an amount greater than ₹0'),
   date: z.string().min(1),
-  replaceAccrual: z.boolean().optional(),
   notes: z.string().optional(),
 })
 
@@ -30,12 +32,12 @@ export function InterestAdjustmentModal({
   const { addTransaction } = useLoan()
   const { register, handleSubmit, control, reset } = useForm<Form>({
     resolver: zodResolver(schema),
-    defaultValues: { date: toISODate(new Date()), replaceAccrual: true },
+    defaultValues: { date: toISODate(new Date()) },
   })
 
   useEffect(() => {
     if (open) {
-      reset({ date: toISODate(new Date()), replaceAccrual: true, amount: '', notes: '' })
+      reset({ date: toISODate(new Date()), amount: '', notes: '' })
     }
   }, [open, reset])
 
@@ -45,7 +47,7 @@ export function InterestAdjustmentModal({
       type: 'interestAdjustment',
       amountPaise: parseRupeeInput(data.amount),
       date: data.date,
-      replaceAccrual: data.replaceAccrual !== false,
+      createdAt: new Date().toISOString(),
       notes: data.notes ?? 'Bank interest capitalized onto principal',
     })
     onClose()
@@ -69,10 +71,6 @@ export function InterestAdjustmentModal({
             control={control}
             render={({ field }) => <DateInput {...field} />}
           />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" {...register('replaceAccrual')} />
-          Use bank figure only (do not add engine accrual for this date)
         </label>
         <label className="block text-sm">
           <span className="mb-1 block">Notes</span>

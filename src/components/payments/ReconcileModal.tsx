@@ -36,6 +36,7 @@ export function ReconcileModal({
       type: 'balanceReconciliation',
       date: data.date,
       bankOutstandingPaise: parseRupeeInput(data.bankOutstanding),
+      createdAt: new Date().toISOString(),
       notes: data.notes ?? 'Bank reconciliation',
     })
     onClose()

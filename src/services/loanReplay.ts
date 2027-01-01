@@ -101,6 +101,11 @@ export function replayLoan(input: ReplayInput): ReplayResult {
   const txs = [...input.transactions].sort((a, b) => {
     const d = a.date.localeCompare(b.date)
     if (d !== 0) return d
+    const aCreated = a.createdAt ? Date.parse(a.createdAt) : Number.NaN
+    const bCreated = b.createdAt ? Date.parse(b.createdAt) : Number.NaN
+    if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) {
+      return aCreated - bCreated
+    }
     const priority = (t: Transaction) => {
       if (t.type === 'balanceReconciliation') return 0
       if (t.type === 'interestAdjustment') return 1
@@ -189,16 +194,16 @@ export function replayLoan(input: ReplayInput): ReplayResult {
         principalPaise: -diff,
         closingPrincipalPaise: principal,
         transactionId: tx.id,
+        createdAt: tx.createdAt,
       })
       continue
     }
 
     if (tx.type === 'interestAdjustment') {
       // Bank capitalizes interest onto principal (outstanding goes up)
-      if (tx.replaceAccrual !== false) {
-        unpaidInterest = 0
-        lastAccrualDate = parseISODate(tx.date)
-      }
+      if (tx.amountPaise <= 0) continue
+      unpaidInterest = 0
+      lastAccrualDate = parseISODate(tx.date)
       principal += tx.amountPaise
       totalInterestPaid += tx.amountPaise
       ledger.push({
@@ -210,6 +215,7 @@ export function replayLoan(input: ReplayInput): ReplayResult {
         principalPaise: -tx.amountPaise,
         closingPrincipalPaise: principal,
         transactionId: tx.id,
+        createdAt: tx.createdAt,
       })
       continue
     }
@@ -229,6 +235,7 @@ export function replayLoan(input: ReplayInput): ReplayResult {
           principalPaise: principalPaid,
           closingPrincipalPaise: principal,
           transactionId: tx.id,
+          createdAt: tx.createdAt,
         })
       } else if (tx.status === 'missed') {
         ledger.push({
@@ -240,6 +247,7 @@ export function replayLoan(input: ReplayInput): ReplayResult {
           principalPaise: 0,
           closingPrincipalPaise: principal,
           transactionId: tx.id,
+          createdAt: tx.createdAt,
         })
       }
       continue
@@ -260,6 +268,7 @@ export function replayLoan(input: ReplayInput): ReplayResult {
         principalPaise: principalPaid,
         closingPrincipalPaise: principal,
         transactionId: tx.id,
+        createdAt: tx.createdAt,
       })
     }
   }

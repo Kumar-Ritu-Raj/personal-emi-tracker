@@ -22,15 +22,11 @@ export function allocatePayment(
   remaining -= principalPaid
   const closing = Math.max(0, outstandingPrincipalPaise - principalPaid)
   const overpayment = remaining
-
-  const accruedPortion = Math.min(interestPaid, accruedInterestPaise)
-  const priorUnpaidPortion = interestPaid - accruedPortion
-
   return {
     interestPaidPaise: interestPaid,
     principalPaidPaise: principalPaid,
     overpaymentPaise: overpayment,
-    unpaidInterestPaise: newUnpaidInterest - priorUnpaidPortion + Math.max(0, priorUnpaidPortion),
+    unpaidInterestPaise: newUnpaidInterest,
     closingPrincipalPaise: closing,
   }
 }

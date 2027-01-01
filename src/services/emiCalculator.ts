@@ -12,7 +12,7 @@ export function calculateEmiPaise(
   if (rate === 0) {
     return new Decimal(principalPaise)
       .div(tenureMonths)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+      .toDecimalPlaces(0, Decimal.ROUND_CEIL)
       .toNumber()
   }
   const r = new Decimal(rate).div(1200)
@@ -21,7 +21,7 @@ export function calculateEmiPaise(
   const onePlusR = r.plus(1)
   const pow = onePlusR.pow(n)
   const emi = p.mul(r).mul(pow).div(pow.minus(1))
-  return emi.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber()
+  return emi.toDecimalPlaces(0, Decimal.ROUND_CEIL).toNumber()
 }
 
 /**

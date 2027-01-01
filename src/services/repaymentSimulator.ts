@@ -144,6 +144,11 @@ export function defaultPrepaymentDate(): string {
 function transactionOrder(a: Transaction, b: Transaction): number {
   const d = a.date.localeCompare(b.date)
   if (d !== 0) return d
+  const aCreated = a.createdAt ? Date.parse(a.createdAt) : Number.NaN
+  const bCreated = b.createdAt ? Date.parse(b.createdAt) : Number.NaN
+  if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) {
+    return aCreated - bCreated
+  }
   const priority = (t: Transaction) => {
     if (t.type === 'balanceReconciliation') return 0
     if (t.type === 'interestAdjustment') return 1
